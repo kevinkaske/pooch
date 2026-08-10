@@ -51,7 +51,23 @@ function getPath($path){
 function getAddress(){
 	global $config;
 
-	return $config['address'];
+	$address = isset($config['address']) ? rtrim((string)$config['address'], '/') : '';
+	$controllerIndent = '';
+
+	if (isset($config['controller_indent']) && is_string($config['controller_indent'])) {
+		$controllerIndent = trim((string)$config['controller_indent']);
+	}
+
+	// Backward-compatible fallback for existing deployments that use controller_indent_directory.
+	if ($controllerIndent === '' && isset($config['controller_indent_directory']) && is_string($config['controller_indent_directory'])) {
+		$controllerIndent = trim((string)$config['controller_indent_directory']);
+	}
+
+	if ($controllerIndent === '') {
+		return $address;
+	}
+
+	return $address . '/' . ltrim($controllerIndent, '/');
 }
 
 function getImage($imageName){
