@@ -51,33 +51,62 @@ function getResponseType() {
 	}
 }
 
+function normalizeRoutePath($path) {
+	$path = (string)$path;
+	if ($path === '') {
+		return '/';
+	}
+
+	$path = str_replace('\\', '/', $path);
+	if ($path[0] !== '/') {
+		$path = '/' . $path;
+	}
+
+	$path = preg_replace('#/+#', '/', $path);
+	if ($path !== '/') {
+		$path = rtrim($path, '/');
+	}
+
+	return $path;
+}
+
+function getControllerIndentDirectoryPath() {
+	global $config;
+
+	$indentDirectory = '';
+
+	// Prefer string-based indent when provided.
+	if (isset($config['controller_indent']) && is_string($config['controller_indent'])) {
+		$indentDirectory = trim((string)$config['controller_indent']);
+	}
+
+	// Legacy/boolean mode uses controller_indent_directory.
+	if ($indentDirectory === ''
+		&& isset($config['controller_indent'])
+		&& $config['controller_indent']
+		&& isset($config['controller_indent_directory'])
+		&& is_string($config['controller_indent_directory'])) {
+		$indentDirectory = trim((string)$config['controller_indent_directory']);
+	}
+
+	return trim(str_replace('\\', '/', $indentDirectory), '/');
+}
+
 function catchCustomRoute(){
 	global $config, $controller, $action;
 	$return = false;
 	if(isset($config['routes'])){
+		$indentDirectory = getControllerIndentDirectoryPath();
+		$requestedRoutePath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+		$requestedRoute = normalizeRoutePath(rawurldecode((string)$requestedRoutePath));
+
 		foreach($config['routes'] as $routeArray) {
-			//If the url ends in the custom path from the routes.php file
-			$controller_indent_directory = '';
-
-			if(isset($config['controller_indent'])
-				&& $config['controller_indent']
-				&& isset($config['controller_indent_directory'])
-				&& $config['controller_indent_directory'] != ''){
-				$controller_indent_directory = $config['controller_indent_directory'];
+			$customRoute = normalizeRoutePath((string)$routeArray[0]);
+			if ($indentDirectory !== '') {
+				$customRoute = normalizeRoutePath('/' . $indentDirectory . $customRoute);
 			}
 
-			$custom_route = DIRECTORY_SEPARATOR . $controller_indent_directory . $routeArray[0];
-			$custom_route = str_replace(DIRECTORY_SEPARATOR.DIRECTORY_SEPARATOR, DIRECTORY_SEPARATOR, $custom_route); //Get rid of extra slash if there is no indent directory
-
-			//get rid of query string to compare requested route to custom routes
-			$requested_route = $_SERVER['REQUEST_URI'];
-			if(strpos($requested_route, '?') === false){
-				//Do nothing. This is not a query string url
-			}else{
-				$requested_route = stristr($requested_route, '?', true);
-			}
-
-	  	if($requested_route == $custom_route){
+	  	if($requestedRoute === $customRoute){
 				$controller = $routeArray[1];
 				$action = $routeArray[2];
 				$return = true;
@@ -89,11 +118,9 @@ function catchCustomRoute(){
 
 function routeRequest(){
 	global $config, $application, $controller, $action, $id, $query_string;
-	$uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+	$uri = normalizeRoutePath(rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)));
 
-	$urlArray = explode('/', $uri);
-	//remove empty elemnts
-	$urlArray = array_filter($urlArray);
+	$urlArray = array_values(array_filter(explode('/', $uri), 'strlen'));
 
 	$a = count($urlArray);
 
@@ -108,7 +135,10 @@ function routeRequest(){
 	}
 
 	$indent = 0;
-	if(isset($config['controller_indent']) && $config['controller_indent'] == true){
+	$indentDirectory = getControllerIndentDirectoryPath();
+	if ($indentDirectory !== '') {
+		$indent = count(array_values(array_filter(explode('/', $indentDirectory), 'strlen')));
+	} elseif (isset($config['controller_indent']) && $config['controller_indent'] == true) {
 		$indent = 1;
 	}
 
@@ -117,18 +147,18 @@ function routeRequest(){
 		//Don't do anything here... Controller and Action set in catchCustomRoute()
 
 	//Else if this does have a controller passed in the url
-	}elseif(count($urlArray) > $indent++){
+	}elseif(count($urlArray) > $indent){
 		$controller = $urlArray[$indent];
         
 		//change dashes "-" to underscores "_"  since we use underscores for the file names and dashes in the
 		$controller = str_replace("-", "_", $controller);
 
-		if(count($urlArray) > $indent++){
-			$action = $urlArray[$indent];
+		if(count($urlArray) > ($indent + 1)){
+			$action = $urlArray[$indent + 1];
 		}
 
-		if(count($urlArray) > $indent++){
-			$id = $urlArray[$indent];
+		if(count($urlArray) > ($indent + 2)){
+			$id = $urlArray[$indent + 2];
 		}
 	}else{
 		//Call the root controller and action
