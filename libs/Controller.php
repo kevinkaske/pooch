@@ -49,7 +49,7 @@ Class Controller {
 
 		//validate job key
 		if($controller == 'jobs'){
-			validateJobKey();
+			$this->validateJobKey();
 		}
 
 		//Create DB connection
@@ -92,7 +92,7 @@ Class Controller {
 		global $config;
 
 		$this->redirecting = true;
-		if(!substr($url, 0, 4) == "http") {
+		if(substr($url, 0, 4) != "http") {
 			$url = $config['address'].$url;
 		}
 		header('Location: '.$url);

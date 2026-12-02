@@ -41,7 +41,7 @@ function getPath($path){
 
 	//If the path needs a slash
 	$slash = '';
-	if(substr($path, 1) != '/' && $config['address'] != '/'){
+	if(substr($path, 0, 1) != '/' && $config['address'] != '/'){
 		$slash = '/';
 	}
 

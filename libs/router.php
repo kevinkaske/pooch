@@ -173,7 +173,7 @@ function routeRequest(){
 		require(ROOT.DIRECTORY_SEPARATOR.'jobs'.DIRECTORY_SEPARATOR.$action.'.php');
 		$controller_class_name = str_replace(" ", "", ucwords(str_replace("_", " ", $action))).'Job';
 
-		$application = new $controller_class_name($controller, 'index');
+		$application = new $controller_class_name($controller, 'index', '');
 		$application->index();
 	//else fall back to regular route
 	}else{
