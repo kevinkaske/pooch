@@ -49,7 +49,7 @@ Pooch is built on a handful of small, well-known pieces:
 | [kevinkaske/flash](https://github.com/kevinkaske/flash) | Flash messages that survive a redirect |
 
 ## Requirements
-- PHP 5.5 or newer
+- PHP 8.1 or newer
 - MySQL (or a MySQL-compatible database such as MariaDB)
 - [Composer](https://getcomposer.org)
 - A web server that can rewrite URLs to `index.php` (Apache with `mod_rewrite`, Nginx, or PHP's built in server for development)
