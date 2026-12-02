@@ -7,8 +7,6 @@
   <a href="http://www.poochhq.com">PoochHQ.com</a>
 </p>
 
-<p align="center"><em>Dedicated to the memory of Emma, the dog in the logo.</em></p>
-
 # Pooch
 A simple lightweight PHP framework. I created Pooch while building [Where I Give](http://whereigiveapp.com/), an application
 to make it easy for non-profit organizations to receive donations online.
