@@ -453,7 +453,7 @@ This is just an overview of the inner workings of the Pooch framework. We are wo
   <img src="assets/pooch-emma.png" alt="Emma" width="160">
 </p>
 
-The dog in the Pooch logo is Emma. She was my dog, and she passed away in 2024. Pooch is dedicated to her memory.
+The dog in the Pooch logo is Emma. She was the goodest dog, and passed away in 2024. Pooch is dedicated to her memory.
 
 ## License
 Pooch is open source software licensed under the [MIT license](LICENSE).
