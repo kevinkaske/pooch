@@ -1,8 +1,40 @@
 @font-face {
-  font-family: Nunito;
-  src: url("assets/nunito-latin.woff2") format("woff2");
+  font-family: Poppins;
+  src: url("assets/poppins-latin-400.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400 900;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("assets/poppins-latin-600.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("assets/poppins-latin-700.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("assets/poppins-latin-800.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Poppins;
+  src: url("assets/poppins-latin-900.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 900;
   font-display: swap;
 }
 
@@ -13,7 +45,7 @@
   --yellow: #ffd44e;
   --lilac: #cbb7ff;
   --line: 2px solid var(--ink);
-  --sans: Nunito, system-ui, sans-serif;
+  --sans: Poppins, system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -37,9 +69,9 @@ h1, h2, h3, .wordmark {
 .hero { background: var(--orange); border-bottom: var(--line); }
 nav, .nav-links { display: flex; align-items: center; gap: clamp(1rem, 4vw, 2.5rem); }
 nav { justify-content: space-between; padding-block: 1.1rem; border-bottom: var(--line); }
-.wordmark { font-size: 2.35rem; letter-spacing: -0.065em; text-decoration: none; }
+.wordmark { font-size: 2.35rem; letter-spacing: -0.035em; text-decoration: none; }
 .wordmark span { color: var(--ink); margin-left: 0.04em; }
-.nav-links a { font-weight: 750; }
+.nav-links a { font-weight: 700; }
 .hero-grid {
   display: grid;
   grid-template-columns: 1.65fr 1fr;
@@ -53,7 +85,7 @@ nav { justify-content: space-between; padding-block: 1.1rem; border-bottom: var(
   letter-spacing: 0.105em;
   font-weight: 800;
 }
-h1 { font-size: clamp(2.9rem, 6.4vw, 6.1rem); letter-spacing: -0.055em; margin-block: 0.16em 0.24em; }
+h1 { font-size: clamp(2.9rem, 6.4vw, 6.1rem); letter-spacing: -0.035em; margin-block: 0.16em 0.24em; }
 .pitch > p:not(.label) { max-width: 34rem; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); }
 .button {
   display: inline-block;
@@ -83,22 +115,22 @@ h1 { font-size: clamp(2.9rem, 6.4vw, 6.1rem); letter-spacing: -0.055em; margin-b
 .spark { position: absolute; font-size: clamp(1.5rem, 3vw, 2.6rem); line-height: 1; }
 .spark-top { top: 15%; right: 17%; }
 .spark-bottom { bottom: 19%; left: 12%; font-size: 1.35rem; }
-figcaption { margin-top: 1.1rem; text-align: center; font-size: 0.9rem; font-weight: 650; }
+figcaption { margin-top: 1.1rem; text-align: center; font-size: 0.9rem; font-weight: 600; }
 
 .features { background: var(--cream); padding-block: clamp(2.8rem, 6vw, 4.75rem); border-bottom: var(--line); }
-h2 { font-size: clamp(2.15rem, 4.2vw, 3.75rem); letter-spacing: -0.065em; }
+h2 { font-size: clamp(2.15rem, 4.2vw, 3.75rem); letter-spacing: -0.035em; }
 .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 1.6rem; }
 article { padding: clamp(1rem, 2.5vw, 1.75rem); border: var(--line); border-radius: 0.45rem; }
 article:nth-child(1) { background: var(--yellow); }
 article:nth-child(2) { background: var(--lilac); }
 article:nth-child(3) { background: #a9dcaa; }
-h3 { font-size: 1.45rem; letter-spacing: -0.04em; margin-bottom: 0.5rem; }
+h3 { font-size: 1.45rem; letter-spacing: -0.025em; margin-bottom: 0.5rem; }
 code { font-family: ui-monospace, "Courier New", monospace; font-size: 0.92em; }
 
 .quickstart { background: var(--lilac); padding-block: clamp(2.8rem, 6vw, 5rem); }
 .start-grid { display: grid; grid-template-columns: 1fr 1.55fr; align-items: center; gap: clamp(1.5rem, 5vw, 4rem); }
 .start-grid p { margin-block: 0.8rem; }
-.text-link, footer a { font-weight: 750; }
+.text-link, footer a { font-weight: 700; }
 .terminal { min-width: 0; background: var(--ink); color: var(--cream); border: var(--line); border-radius: 0.55rem; }
 .terminal-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.55rem 0.9rem; min-height: 3.3rem; border-bottom: 1px solid #777e91; font-weight: 700; font-size: 0.875rem; }
 button { background: var(--yellow); color: var(--ink); border: 0; border-radius: 0.25rem; font: inherit; padding: 0.3rem 0.65rem; cursor: pointer; }
