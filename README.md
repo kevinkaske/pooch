@@ -148,8 +148,9 @@ from the application's root directory:
 php -S localhost:8000 router.php
 ```
 
-When using the built in server at the root of a host like this, set `$config['address']` to `http://localhost:8000` and
-`$config['controller_indent']` to `false` in `config/config.php` (see [Configuration](#configuration)).
+New applications are already set up for this: in development, `$config['address']` defaults to `http://localhost:8000` and
+`$config['controller_indent']` to `false`. If you serve the app from a different address or port, change these in
+`config/config.php` (see [Configuration](#configuration)).
 
 #### Apache
 A .htaccess file is included by default to route requests through index.php and remove index.php from the URL.

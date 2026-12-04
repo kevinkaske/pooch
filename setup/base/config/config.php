@@ -61,7 +61,9 @@ if($config['env'] == 'prod'){
 // Development
 //---------------------------------------------
 if($config['env'] == 'dev'){
-	$config['address'] = 'http://localhost/example';
+	//Matches PHP's built in server: php -S localhost:8000 router.php
+	//Change this if you serve the app from somewhere else.
+	$config['address'] = 'http://localhost:8000';
 	//Set controller_indent to true if this application is not
 	//at the root of the server. Example: if the server address
 	//is http://localhost you would set it to false. If the

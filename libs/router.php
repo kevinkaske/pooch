@@ -32,16 +32,18 @@ function getResponseType() {
 
 			$http_accept_array = explode(",", $http_accept);
 
-			switch ($http_accept_array[0]) {
-				case 'text/html':
-					return 'html';
-					break;
+			//Use the first type listed, without parameters like ";q=0.8"
+			$first_type = strtolower(trim(explode(";", $http_accept_array[0])[0]));
+
+			switch ($first_type) {
 				case 'application/xml':
+				case 'text/xml':
 					return 'xml';
-					break;
 				case 'application/json':
 					return 'json';
-					break;
+				default:
+					//text/html, */* and anything else get HTML
+					return 'html';
 			}
 		} catch (Exception $e) {
 		    return 'html';
