@@ -55,7 +55,28 @@ Pooch is built on a handful of small, well-known pieces:
 - A web server that can rewrite URLs to `index.php` (Apache with `mod_rewrite`, Nginx, or PHP's built in server for development)
 
 ## Installation
-### Installation Process (Detailed Overview)
+### Quick Install (macOS or Linux)
+Run this command from the folder you want your new application to live in:
+```shell
+curl -fsSL https://raw.githubusercontent.com/kevinkaske/pooch/master/setup/install.sh | bash
+```
+
+It asks what to name your application's folder, creates the folder, downloads Pooch with Composer and sets up a skeleton
+application inside it. To skip the question, pass the folder name at the end:
+```shell
+curl -fsSL https://raw.githubusercontent.com/kevinkaske/pooch/master/setup/install.sh | bash -s -- pound
+```
+
+When it finishes, start your application:
+```shell
+cd pound
+php -S localhost:8000 router.php
+```
+
+The installer checks that PHP 8.1 or newer, Composer and curl are installed, and stops without changing anything if a folder with
+that name already exists. You can [read the script](setup/install.sh) before running it.
+
+### Manual Installation
 Installation of pooch is through [composer](https://getcomposer.org). You simply need to create a directory and create a composer.json
 file with the following contents:
 ```json
@@ -76,12 +97,13 @@ skeleton application into your project directory. Congratulations... Your projec
 
 Welcome to pooch!
 
-### Installation Example (OSX or Linux)
-The following commands will create a pooch application for an application named "pound"
+### Manual Installation Example (macOS or Linux)
+The following commands will create a pooch application for an application named "pound". This is what the quick install
+script does for you.
 ```shell
 mkdir pound
 cd pound
-curl -O https://raw.githubusercontent.com/kevinkaske/pooch/master/setup/base/composer.json
+curl -fLO https://raw.githubusercontent.com/kevinkaske/pooch/master/setup/base/composer.json
 composer install
 php vendor/kevinkaske/pooch/setup/new_application.php
 ```
