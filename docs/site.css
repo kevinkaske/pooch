@@ -1,3 +1,11 @@
+@font-face {
+  font-family: Nunito;
+  src: url("assets/nunito-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+}
+
 :root {
   --ink: #121d38;
   --cream: #fff5df;
@@ -5,7 +13,7 @@
   --yellow: #ffd44e;
   --lilac: #cbb7ff;
   --line: 2px solid var(--ink);
-  --heading: "Arial Black", "Avenir Next", system-ui, sans-serif;
+  --sans: Nunito, system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -13,7 +21,7 @@ body {
   margin: 0;
   background: var(--ink);
   color: var(--ink);
-  font: 1.0625rem/1.55 system-ui, sans-serif;
+  font: 1.0625rem/1.55 var(--sans);
 }
 a { color: inherit; text-underline-offset: 0.24em; }
 a:hover { text-decoration-thickness: 0.15em; }
@@ -21,7 +29,6 @@ a:hover { text-decoration-thickness: 0.15em; }
 img { display: block; max-width: 100%; height: auto; }
 h1, h2, h3, p, figure { margin: 0; }
 h1, h2, h3, .wordmark {
-  font-family: var(--heading);
   font-weight: 900;
   line-height: 1;
 }
@@ -30,7 +37,7 @@ h1, h2, h3, .wordmark {
 .hero { background: var(--orange); border-bottom: var(--line); }
 nav, .nav-links { display: flex; align-items: center; gap: clamp(1rem, 4vw, 2.5rem); }
 nav { justify-content: space-between; padding-block: 1.1rem; border-bottom: var(--line); }
-.wordmark { font-size: 2.35rem; letter-spacing: -0.09em; text-decoration: none; }
+.wordmark { font-size: 2.35rem; letter-spacing: -0.065em; text-decoration: none; }
 .wordmark span { color: var(--ink); margin-left: 0.04em; }
 .nav-links a { font-weight: 750; }
 .hero-grid {
@@ -46,7 +53,7 @@ nav { justify-content: space-between; padding-block: 1.1rem; border-bottom: var(
   letter-spacing: 0.105em;
   font-weight: 800;
 }
-h1 { font-size: clamp(2.9rem, 6.4vw, 6.1rem); letter-spacing: -0.073em; margin-block: 0.16em 0.24em; }
+h1 { font-size: clamp(2.9rem, 6.4vw, 6.1rem); letter-spacing: -0.055em; margin-block: 0.16em 0.24em; }
 .pitch > p:not(.label) { max-width: 34rem; font-size: clamp(1.0625rem, 1.6vw, 1.25rem); }
 .button {
   display: inline-block;
