@@ -45,7 +45,7 @@
         <div class="feature-grid">
           <article>
             <h3>Predictable routes</h3>
-            <p>A URL like <code>/dogs/show/12</code> maps to a controller, an action, and an ID. Add custom routes when you need them.</p>
+            <p>A URL like <code>/dogs/show/12</code> maps to a controller, an action, and an ID. Routable actions must be public, non-static methods declared on that controller.</p>
           </article>
           <article>
             <h3>Plain PHP views</h3>
@@ -63,8 +63,10 @@
         <div>
           <h2 id="start-title">Start a Pooch app.</h2>
           <p>On macOS or Linux, run the installer with PHP 8.1 or newer, Composer, and curl. It asks for a folder name, creates your starter app, and prints the command to start it.</p>
+          <p>For Apache or Nginx, set the document root to the app’s <code>public/</code> folder.</p>
           <p><a class="text-link" href="https://github.com/kevinkaske/pooch#manual-installation">Manual installation</a></p>
-          <a class="text-link" href="https://github.com/kevinkaske/pooch#getting-started">Configure your app and database</a>
+          <p><a class="text-link" href="https://github.com/kevinkaske/pooch#getting-started">Configure your app and database</a></p>
+          <a class="text-link" href="https://github.com/kevinkaske/pooch#upgrading-an-older-application">Upgrade an older app</a>
         </div>
         <div class="terminal">
           <div class="terminal-bar">
