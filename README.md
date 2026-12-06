@@ -50,7 +50,7 @@ Pooch is built on a handful of small, well-known pieces:
 | [kevinkaske/flash](https://github.com/kevinkaske/flash) | Flash messages that survive a redirect |
 
 ## Requirements
-- PHP 8.1 or newer
+- PHP 8.3 or newer
 - MySQL (or a MySQL-compatible database such as MariaDB)
 - [Composer](https://getcomposer.org)
 - A web server that can rewrite URLs to `index.php` (Apache with `mod_rewrite`, Nginx, or PHP's built in server for development)
@@ -74,7 +74,7 @@ cd pound
 php -S localhost:8000 router.php
 ```
 
-The installer checks that PHP 8.1 or newer, Composer and curl are installed, and stops without changing anything if a folder with
+The installer checks that PHP 8.3 or newer, Composer and curl are installed, and stops without changing anything if a folder with
 that name already exists. You can [read the script](setup/install.sh) before running it.
 
 ### Manual Installation

@@ -9,7 +9,7 @@
 		}
 	],
 	"require": {
-		"php": ">=8.1",
+		"php": ">=8.3",
 		"kevinkaske/flash": "dev-master",
 		"robmorgan/phinx": "^0.16",
 		"thingengineer/mysqli-database-class": "dev-master"

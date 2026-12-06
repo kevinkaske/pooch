@@ -26,12 +26,12 @@ main() {
 		fi
 	done
 	if [ "$missing" -ne 0 ]; then
-		echo "Pooch needs PHP 8.1 or newer, Composer (https://getcomposer.org) and curl." >&2
+		echo "Pooch needs PHP 8.3 or newer, Composer (https://getcomposer.org) and curl." >&2
 		exit 1
 	fi
 
-	if ! php -r 'exit(version_compare(PHP_VERSION, "8.1.0", ">=") ? 0 : 1);'; then
-		echo "Error: Pooch needs PHP 8.1 or newer. You have PHP $(php -r 'echo PHP_VERSION;')." >&2
+	if ! php -r 'exit(version_compare(PHP_VERSION, "8.3.0", ">=") ? 0 : 1);'; then
+		echo "Error: Pooch needs PHP 8.3 or newer. You have PHP $(php -r 'echo PHP_VERSION;')." >&2
 		exit 1
 	fi
 
