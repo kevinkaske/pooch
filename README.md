@@ -4,7 +4,7 @@
 
 <p align="center">
   A simple, lightweight MVC framework for PHP.<br>
-  <a href="http://www.poochhq.com">PoochHQ.com</a>
+  <a href="https://kevinkaske.github.io/pooch/">Pooch project website</a>
 </p>
 
 # Pooch
