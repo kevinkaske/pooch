@@ -118,8 +118,97 @@ function catchCustomRoute(){
 	return $return;
 }
 
+//The placeholder key that shipped in older config files. Jobs never run with it.
+define('POOCH_PLACEHOLDER_JOB_KEY', '123456789123456789123456789');
+
+//Checks the job key sent in the X-Job-Key header (preferred, stays out of
+//access logs) or the "key" query string parameter against $config['job_key'].
+//Required in every environment.
+function jobKeyIsValid(){
+	global $config, $query_string;
+
+	$expected = isset($config['job_key']) ? $config['job_key'] : '';
+	if(!is_string($expected) || $expected === '' || $expected === POOCH_PLACEHOLDER_JOB_KEY){
+		return false;
+	}
+
+	if(isset($_SERVER['HTTP_X_JOB_KEY'])){
+		$given = $_SERVER['HTTP_X_JOB_KEY'];
+	}elseif(isset($_GET['key'])){
+		$given = $_GET['key'];
+	}elseif(isset($query_string['key'])){
+		$given = $query_string['key'];
+	}else{
+		return false;
+	}
+
+	return is_string($given) && hash_equals($expected, $given);
+}
+
+function requireValidJobKey(){
+	global $config;
+
+	if(!jobKeyIsValid()){
+		http_response_code(403);
+		$expected = isset($config['job_key']) ? $config['job_key'] : '';
+		if(!is_string($expected) || $expected === '' || $expected === POOCH_PLACEHOLDER_JOB_KEY){
+			error_log('Pooch: jobs are disabled until $config[\'job_key\'] is set to a secret value.');
+		}
+		die('Error: Job Key is incorrect');
+	}
+}
+
+//Controller, action and job names from the URL may only use letters, numbers and underscores
+function isSafeRouteName($name){
+	return is_string($name) && preg_match('/^[A-Za-z0-9_]+$/', $name) === 1;
+}
+
+//An action is routable only if it is a public, non-static method declared in the
+//app's own controller (not inherited from Controller or ApplicationController),
+//whose name starts with a letter and matches the URL exactly.
+function isRoutableAction($controller_class_name, $action){
+	if(!is_string($action) || preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $action) !== 1){
+		return false;
+	}
+	if(!method_exists($controller_class_name, $action)){
+		return false;
+	}
+
+	$method = new ReflectionMethod($controller_class_name, $action);
+	if(!$method->isPublic() || $method->isStatic() || $method->isAbstract()){
+		return false;
+	}
+	if($method->getName() !== $action){
+		return false;
+	}
+
+	$declaring_class = strtolower($method->getDeclaringClass()->getName());
+	return !in_array($declaring_class, array('controller', 'applicationcontroller'), true);
+}
+
+function renderNotFound(){
+	global $config;
+
+	http_response_code(404);
+	include(ROOT.$config['404_page']);
+	die('');
+}
+
+//Never show error details to visitors outside development
+function hideErrorsOutsideDev(){
+	global $config;
+
+	if(!isset($config['env']) || $config['env'] !== 'dev'){
+		ini_set('display_errors', '0');
+		ini_set('display_startup_errors', '0');
+		ini_set('log_errors', '1');
+	}
+}
+
 function routeRequest(){
 	global $config, $application, $controller, $action, $id, $query_string;
+	hideErrorsOutsideDev();
+
 	$uri = normalizeRoutePath(rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)));
 
 	$urlArray = array_values(array_filter(explode('/', $uri), 'strlen'));
@@ -172,31 +261,38 @@ function routeRequest(){
 
 	//special purpose routing (jobs)
 	if($controller == 'jobs'){
-		require(ROOT.DIRECTORY_SEPARATOR.'jobs'.DIRECTORY_SEPARATOR.$action.'.php');
+		//Check the key before loading any job code
+		requireValidJobKey();
+
+		$job_file = ROOT.DIRECTORY_SEPARATOR.'jobs'.DIRECTORY_SEPARATOR.$action.'.php';
+		if(!isSafeRouteName($action) || !file_exists($job_file)){
+			renderNotFound();
+		}
+		require($job_file);
 		$controller_class_name = str_replace(" ", "", ucwords(str_replace("_", " ", $action))).'Job';
+		if(!class_exists($controller_class_name, false) || !method_exists($controller_class_name, 'index')){
+			renderNotFound();
+		}
 
 		$application = new $controller_class_name($controller, 'index', '');
 		$application->index();
 	//else fall back to regular route
 	}else{
-		if (file_exists(ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.$controller.'_controller.php')) {
-			include(ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.$controller.'_controller.php');
-		}else{
-			http_response_code(404);
-			include(ROOT.$config['404_page']);
-			die('');
+		$controller_file = ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.$controller.'_controller.php';
+		//application_controller.php is the base class, not a routable controller
+		if(!isSafeRouteName($controller) || strtolower($controller) === 'application' || !file_exists($controller_file)){
+			renderNotFound();
 		}
+		include_once($controller_file);
 		$controller_class_name = str_replace(" ", "", ucwords(str_replace("_", " ", $controller))).'Controller';
 
-		$avalible_functions = get_class_methods($controller_class_name);
-
-		if(in_array($action, $avalible_functions)){
+		if(class_exists($controller_class_name, false)
+			&& is_subclass_of($controller_class_name, 'Controller')
+			&& isRoutableAction($controller_class_name, $action)){
 			$application = new $controller_class_name($controller, $action, $id);
 			$application->$action();
 		}else{
-			http_response_code(404);
-			include(ROOT.$config['404_page']);
-			die('');
+			renderNotFound();
 		}
 	}
 }

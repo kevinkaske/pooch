@@ -1,4 +1,7 @@
+# Point your web server's document root at the public/ folder.
+#
+# If your host won't let you change the document root, this file sends every
+# request into public/ instead, so nothing else in the application folder
+# (config files, phinx.yml, vendor/ and so on) can be downloaded or run.
 RewriteEngine On
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^(.*)$ index.php/$1 [L]
+RewriteRule ^(.*)$ public/$1 [L]

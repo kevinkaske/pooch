@@ -11,7 +11,9 @@ print getPurpleColoredString("888        \"Y88P\"   \"Y88P\"   \"Y8888P 888  888
 print "\n";
 print getCyanColoredString("Setting up empty project...");
 
-recurse_copy(realpath(__DIR__ . '/base/'),realpath(__DIR__ . '/../../../../'));
+$app_dir = realpath(__DIR__ . '/../../../../');
+recurse_copy(realpath(__DIR__ . '/base/'), $app_dir);
+setRandomJobKey($app_dir . '/config/config.php');
 print getCyanColoredString(" Finished!\n\n");
 print getLightCyanColoredString("Welcome to the Dog Pound!!!\n");
 
@@ -39,6 +41,13 @@ function getColoredString($string, $color_code) {
 	$colored_string .=  $string . "\033[0m";
 
 	return $colored_string;
+}
+
+//Replace the placeholder job key with a random one so every app gets its own secret
+function setRandomJobKey($config_file) {
+	$contents = file_get_contents($config_file);
+	$contents = str_replace("'123456789123456789123456789'", "'".bin2hex(random_bytes(32))."'", $contents);
+	file_put_contents($config_file, $contents);
 }
 
 function recurse_copy($src,$dst) {

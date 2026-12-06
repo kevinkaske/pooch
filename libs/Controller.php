@@ -66,11 +66,7 @@ Class Controller {
 	}
 
 	public function validateJobKey(){
-		if($this->config['env'] == 'prod'){
-			if(!isset($_GET['key']) || $_GET['key'] != $this->config['job_key']){
-				die('Error: Job Key is incorrect');
-			}
-		}
+		requireValidJobKey();
 	}
 
 	private function render(){

@@ -1,8 +1,9 @@
 <?php
-//Application entry point
+//Application entry point. Only the public/ folder should be reachable from the web.
 ob_start();
 
-define('ROOT', dirname(__FILE__));
+//ROOT is the application folder, one level above public/
+define('ROOT', dirname(__DIR__));
 
 include(ROOT.'/lib/autoload.php');
 include(ROOT.'/vendor/autoload.php');

@@ -113,17 +113,20 @@ The setup script creates the following structure in your application directory:
 
 ```
 pound/
-├── .htaccess                  # Apache rewrite rules (routes everything through index.php)
-├── index.php                  # Application entry point
+├── public/                    # The web root: the only folder visitors can reach
+│   ├── .htaccess              # Apache rewrite rules (routes everything through index.php)
+│   ├── index.php              # Application entry point
+│   └── assets/
+│       ├── css/style.css
+│       ├── js/scripts.js
+│       └── img/               # Application images
+├── .htaccess                  # Fallback that sends every request into public/
 ├── router.php                 # Router for PHP's built in web server
 ├── phinx.yml                  # Database connection details for migrations
 ├── composer.json
 ├── assets/
 │   ├── css.php                # List of CSS files to load
-│   ├── js.php                 # List of JavaScript files to load
-│   ├── css/style.css
-│   ├── js/scripts.js
-│   └── img/                   # Application images
+│   └── js.php                 # List of JavaScript files to load
 ├── config/
 │   ├── config.php             # Application configuration
 │   └── routes.php             # Custom route exceptions
@@ -139,6 +142,22 @@ pound/
     └── welcome/index.php           # View for WelcomeController::index
 ```
 
+Only `public/` should be served by your web server. Everything else (config files, `phinx.yml`, `vendor/`, controllers and
+views) stays out of reach, so database passwords and PHP files outside `public/` can't be downloaded or run directly.
+
+### Upgrading an Older Application
+Applications created before the `public/` folder existed serve their whole folder, including `phinx.yml` and `vendor/`. To
+move one over:
+
+1. Create a `public/` folder. Move `index.php`, `.htaccess` and the `assets/css/`, `assets/js/` and `assets/img/` folders into
+   `public/` (as `public/assets/css/` and so on). Leave `assets/css.php` and `assets/js.php` where they are.
+2. In `public/index.php`, change `define('ROOT', dirname(__FILE__));` to `define('ROOT', dirname(__DIR__));`.
+3. Copy the new `router.php`, the root `.htaccess` and `public/.htaccess` from `vendor/kevinkaske/pooch/setup/base/`.
+4. Point your web server's document root at `public/`, and have your deploy script write the combined CSS and JavaScript files
+   to `public/assets/`.
+5. Set `$config['job_key']` to a long random value (for example the output of `php -r 'echo bin2hex(random_bytes(32));'`).
+   Jobs no longer run with the old placeholder key, in any environment.
+
 ## Getting Started
 ### Servers
 #### Built in PHP Server
@@ -148,17 +167,25 @@ from the application's root directory:
 php -S localhost:8000 router.php
 ```
 
+The router serves files from `public/` as-is and sends every other request through the application.
+
 New applications are already set up for this: in development, `$config['address']` defaults to `http://localhost:8000` and
 `$config['controller_indent']` to `false`. If you serve the app from a different address or port, change these in
 `config/config.php` (see [Configuration](#configuration)).
 
 #### Apache
-A .htaccess file is included by default to route requests through index.php and remove index.php from the URL.
+Set your site's document root to the application's `public/` folder. `public/.htaccess` routes requests through index.php and
+removes index.php from the URL.
+
+If your host won't let you change the document root, point it at the application folder instead: the `.htaccess` file there
+sends every request into `public/`, so nothing else can be downloaded.
 
 #### Nginx and Other Servers
-If you are using a webserver besides Apache you will need to configure it to rewrite the URL and pass the request through
-index.php. For Nginx, something like the following works:
+If you are using a webserver besides Apache, set the document root to `public/` and configure it to rewrite the URL and pass
+the request through index.php. For Nginx, something like the following works:
 ```nginx
+root /var/www/pound/public;
+
 location / {
     try_files $uri $uri/ /index.php?$query_string;
 }
@@ -245,13 +272,13 @@ All application configuration lives in `config/config.php` in the global `$confi
 
 | Option | Description |
 | --- | --- |
-| `$config['env']` | `'dev'` or `'prod'`. Controls asset handling, job key checks and which address block is used. |
+| `$config['env']` | `'dev'` or `'prod'`. Controls asset handling, error display and which address block is used. Error details are only shown on the page in `'dev'`; in any other environment Pooch logs them instead. |
 | `$config['address']` | The base URL of your application (e.g. `http://localhost:8000`). Used to build links, asset URLs and redirects. Set separately in the dev and prod blocks. |
 | `$config['controller_indent']` | Use when your app does not live at the root of the server (e.g. `http://localhost/example`). Set it to the subdirectory name as a string (`'example'`, or `'apps/example'` for several levels), or to `true` together with `$config['controller_indent_directory']`. Set to `false` when the app is at the server root. |
 | `$config['controller_indent_directory']` | The subdirectory name used when `controller_indent` is `true`. |
 | `$config['root_controller']` / `$config['root_action']` | The controller and action called for `/`. Defaults to `welcome` / `index`. |
 | `$config['404_page']` | Path (relative to the app root) of the page shown when a controller or action can't be found. |
-| `$config['job_key']` | Secret key required to run [scheduled jobs](#scheduled-jobs) in production. **Change this.** |
+| `$config['job_key']` | Secret key required to run [scheduled jobs](#scheduled-jobs) in every environment. The installer sets a random one; jobs refuse to run while it is empty or still the old placeholder. |
 | `$config['password_options']` | Options you can pass to PHP's `password_hash()`, e.g. `['cost' => 6]`. |
 | `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details. |
 
@@ -311,7 +338,11 @@ Note: if the same key appears more than once (`?id=2&id=3`), only the last value
 
 ## Controllers
 Controllers live in `controllers/` and are named `{name}_controller.php` with a class named `{Name}Controller` that extends
-`ApplicationController`. Each public function is an action.
+`ApplicationController`. Each public function declared in the controller is an action.
+
+These can't be reached from a URL: methods inherited from `Controller` or `ApplicationController`, static methods, and methods
+whose names start with an underscore. The URL must also match the method name exactly, including case. Keep helper methods
+`private` or `protected` so they never become actions.
 
 ### ApplicationController
 `controllers/application_controller.php` is the base class for all of your controllers. Put code that should run on every request
@@ -410,8 +441,8 @@ echo json_encode($view_data['dogs']);
 This makes it easy to build an API alongside your HTML pages without writing a second set of controllers.
 
 ## Assets (CSS, JavaScript and Images)
-List your stylesheets and scripts (without extensions) in `assets/css.php` and `assets/js.php`. Files live in `assets/css/` and
-`assets/js/`:
+List your stylesheets and scripts (without extensions) in `assets/css.php` and `assets/js.php`. The files themselves live in
+`public/assets/css/` and `public/assets/js/`:
 
 ```php
 <?php // assets/css.php
@@ -429,11 +460,11 @@ Then output them in your layout:
 ```
 
 In **development** each file gets its own tag so you can debug them individually. In **production**, `cssTags()` and `jsTags()` output a
-single combined file (`assets/css/master{$css_md5}.css` and `assets/js/master{$js_md5}.js`). Your deploy process is responsible for
+single combined file (`public/assets/css/master{$css_md5}.css` and `public/assets/js/master{$js_md5}.js`). Your deploy process is responsible for
 building these combined files and for creating a `deploy_id.php` file in the app root that sets `$deploy_id`, `$css_md5` and
 `$js_md5`. `cssTagsForDeploy()` and `jsTagsForDeploy()` print the list of files in load order to help a build script concatenate them.
 
-Images go in `assets/img/` and are referenced with `getImage('logo.png')`.
+Images go in `public/assets/img/` and are referenced with `getImage('logo.png')`.
 
 ## Scheduled Jobs
 Jobs are tasks meant to be run on a schedule (for example, from cron). Put them in the `jobs/` directory. A job named
@@ -449,12 +480,17 @@ class SendRemindersJob extends ApplicationController{
 ?>
 ```
 
-Jobs are run by requesting `/jobs/{job_name}`. In production a `key` query parameter matching `$config['job_key']` is required:
+Jobs are run by requesting `/jobs/{job_name}` with your `$config['job_key']`, in every environment. Send it in the `X-Job-Key`
+header so it stays out of server logs:
 
 ```shell
 # crontab: run every night at 2am
-0 2 * * * curl -s "https://www.example.com/jobs/send_reminders?key=YOUR_JOB_KEY" > /dev/null
+0 2 * * * curl -s -H "X-Job-Key: YOUR_JOB_KEY" "https://www.example.com/jobs/send_reminders" > /dev/null
 ```
+
+A `key` query parameter (`/jobs/send_reminders?key=YOUR_JOB_KEY`) still works, but it ends up in access logs. Pooch checks the
+key before loading the job file and responds with a 403 if it's wrong. Jobs refuse to run while `$config['job_key']` is empty or
+still the old placeholder.
 
 ## Error Pages
 When a controller or action can't be found, Pooch responds with a 404 status and the page set in `$config['404_page']`. A default
@@ -464,7 +500,8 @@ page ships with the framework; point the config option at your own file to custo
 When using PHP's built in server, `$this->sendMessageToConsole($anything)` will `var_dump` a value into the terminal running the server
 instead of the browser. This is great for inspecting data without breaking your page's output.
 
-In development, `config/config.php` turns on full error reporting and displays errors on the page.
+In development, `config/config.php` turns on full error reporting and displays errors on the page. In every other environment
+errors are logged rather than displayed; Pooch enforces this even if an older config file turns `display_errors` on.
 
 ## More to Come
 This is just an overview of the inner workings of the Pooch framework. We are working on more detailed documentation.

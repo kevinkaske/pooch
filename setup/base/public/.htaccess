@@ -1,0 +1,9 @@
+DirectoryIndex index.php
+RewriteEngine On
+
+# Never serve dotfiles such as .htaccess or .env
+RewriteRule (^|/)\. - [F]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php/$1 [L]

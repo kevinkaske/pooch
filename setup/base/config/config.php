@@ -2,7 +2,9 @@
 $config = Array();
 
 //---------------------------------------------
-// Job Password (Change to secure your app)
+// Job Password
+// The installer replaces this with a random key. Jobs refuse to run while
+// it is empty or still this placeholder.
 //---------------------------------------------
 $config['job_key'] = '123456789123456789123456789';
 
@@ -25,12 +27,21 @@ $config['env'] = 'dev';
 // Error Reporting
 //---------------------------------------------
 error_reporting(E_ALL);
-ini_set("display_errors", "1");
-ini_set("display_startup_errors", "1");
-ini_set("html_errors", "1");
-ini_set("docref_root", "http://www.php.net/");
-ini_set("error_prepend_string", "<div style='color:red; font-family:verdana; border:1px solid red; padding:5px;'>");
-ini_set("error_append_string", "</div>");
+if($config['env'] == 'dev'){
+	//Show errors on the page while developing
+	ini_set("display_errors", "1");
+	ini_set("display_startup_errors", "1");
+	ini_set("html_errors", "1");
+	ini_set("docref_root", "http://www.php.net/");
+	ini_set("error_prepend_string", "<div style='color:red; font-family:verdana; border:1px solid red; padding:5px;'>");
+	ini_set("error_append_string", "</div>");
+}else{
+	//Everywhere else, log errors instead of showing them to visitors.
+	//(Pooch also enforces this outside dev.)
+	ini_set("display_errors", "0");
+	ini_set("display_startup_errors", "0");
+	ini_set("log_errors", "1");
+}
 
 //---------------------------------------------
 // Error Pages (Prod only)
