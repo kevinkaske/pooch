@@ -56,8 +56,17 @@ $config['root_action'] = 'index';
 
 //---------------------------------------------
 // Password Options
+// For password_hash(). Cost 12 makes each guess about 64 times slower
+// to crack than cost 6. Raise it if your server can afford it.
 //---------------------------------------------
-$config['password_options'] = ['cost' => 6];
+$config['password_options'] = ['cost' => 12];
+
+//---------------------------------------------
+// CSRF Protection
+// POST, PUT, PATCH and DELETE requests must include the token from
+// csrfField() (in forms) or an X-CSRF-Token header (from JavaScript).
+//---------------------------------------------
+$config['csrf_protection'] = true;
 
 //---------------------------------------------
 // Production

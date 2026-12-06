@@ -2,6 +2,8 @@
 <html>
 <head>
 	<title>Welcome to Pooch</title>
+	<?php echo csrfMetaTag(); ?>
+
 	<!-- App JS -->
 	<?php echo jsTags(); ?>
 		

@@ -290,6 +290,15 @@ function routeRequest(){
 			&& is_subclass_of($controller_class_name, 'Controller')
 			&& isRoutableAction($controller_class_name, $action)){
 			$application = new $controller_class_name($controller, $action, $id);
+
+			//Checked after the constructor so a session the app starts there is used
+			if(csrfProtectionEnabled()
+				&& requestNeedsCsrfCheck()
+				&& !in_array($action, (array)$application->csrf_exempt_actions, true)
+				&& !csrfTokenIsValid()){
+				$application->halt(403, 'Error: Invalid or missing CSRF token');
+			}
+
 			$application->$action();
 		}else{
 			renderNotFound();

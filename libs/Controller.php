@@ -7,6 +7,29 @@ $response_type = null;
 $action = null;
 $id = null;
 
+//True when $url has the same scheme, host and port as $config['address']
+function isSameOriginAsApp($url){
+	global $config;
+
+	$target = parse_url((string)$url);
+	$app = parse_url((string)$config['address']);
+	if(!is_array($target) || !is_array($app) || !isset($target['host'], $app['host'], $target['scheme'], $app['scheme'])){
+		return false;
+	}
+
+	$default_ports = array('http' => 80, 'https' => 443);
+	$target_scheme = strtolower($target['scheme']);
+	$app_scheme = strtolower($app['scheme']);
+	$target_port = isset($target['port']) ? $target['port'] : (isset($default_ports[$target_scheme]) ? $default_ports[$target_scheme] : null);
+	$app_port = isset($app['port']) ? $app['port'] : (isset($default_ports[$app_scheme]) ? $default_ports[$app_scheme] : null);
+
+	return $target_scheme === $app_scheme
+		&& strtolower($target['host']) === strtolower($app['host'])
+		&& $target_port === $app_port
+		&& !isset($target['user'])
+		&& !isset($target['pass']);
+}
+
 Class Controller {
 	public $config;
 	public $db;
@@ -18,7 +41,11 @@ Class Controller {
 	public $application_data;
 	public $response_type;
 	public $values;
+	//Actions in this controller that skip the CSRF check (for example a webhook
+	//called by another service). Override in your controller: public $csrf_exempt_actions = array('webhook');
+	public $csrf_exempt_actions = array();
 	private $redirecting = false;
+	private $halted = false;
 
 	public function __construct($controller='', $action='', $id=''){
 		global $config, $application_data, $query_string, $response_type;
@@ -72,6 +99,11 @@ Class Controller {
 	private function render(){
 		global $view_data, $view_layout, $controller, $action;
 
+		//Stopped early (see halt()), so there is nothing to render
+		if($this->halted){
+			return;
+		}
+
 		$view_data = $this->values;
 		$view_layout = $this->layout;
 		$controller = $this->controller;
@@ -84,15 +116,38 @@ Class Controller {
 		}
 	}
 
-	public function redirect($url){
+	//Send a status code and message and stop, without rendering the view
+	public function halt($status_code, $message = ''){
+		$this->halted = true;
+		http_response_code($status_code);
+		echo $message;
+		exit();
+	}
+
+	//Redirect to a path in this app ("/dogs") or a full URL on this app's own address.
+	//Other sites are refused unless $allow_external is true, so a URL taken from user
+	//input (like ?return_to=) can't send visitors somewhere else.
+	public function redirect($url, $allow_external = false){
 		global $config;
 
 		$this->redirecting = true;
-		if(substr($url, 0, 4) != "http") {
-			$url = $config['address'].$url;
+		$url = (string)$url;
+		$address = rtrim((string)$config['address'], '/');
+
+		if(preg_match('#^[A-Za-z][A-Za-z0-9+.\-]*:#', $url) === 1){
+			//A full URL with a scheme, such as https://...
+			if(!$allow_external && !isSameOriginAsApp($url)){
+				error_log('Pooch: refused to redirect to another site ('.$url.'). Pass true as the second argument to redirect() to allow it.');
+				$url = $address.'/';
+			}
+		}else{
+			//A path in this app. Force exactly one leading slash so "//evil.com" or
+			//"@evil.com" can't turn into another host.
+			$url = $address.'/'.ltrim($url, '/\\');
 		}
+
 		header('Location: '.$url);
-		die();
+		exit();
 	}
 
 	public function addToApplicationData($key, $value){

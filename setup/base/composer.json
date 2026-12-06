@@ -1,6 +1,7 @@
 {
-	"minimum-stability": "dev",
 	"require": {
-		"kevinkaske/pooch": "dev-master"
+		"kevinkaske/pooch": "dev-master",
+		"kevinkaske/flash": "dev-master",
+		"thingengineer/mysqli-database-class": "dev-master#5db63a6888439a00b4a9bacc21cbd0e24f9ac113"
 	}
 }

@@ -21,6 +21,7 @@ to make it easy for non-profit organizations to receive donations online.
 - [Routing](#routing)
 - [Controllers](#controllers)
 - [Views and Layouts](#views-and-layouts)
+- [Forms and CSRF Protection](#forms-and-csrf-protection)
 - [JSON and XML Responses](#json-and-xml-responses)
 - [Assets (CSS, JavaScript and Images)](#assets-css-javascript-and-images)
 - [Scheduled Jobs](#scheduled-jobs)
@@ -81,12 +82,16 @@ Installation of pooch is through [composer](https://getcomposer.org). You simply
 file with the following contents:
 ```json
 {
-	"minimum-stability": "dev",
 	"require": {
-		"kevinkaske/pooch": "dev-master"
+		"kevinkaske/pooch": "dev-master",
+		"kevinkaske/flash": "dev-master",
+		"thingengineer/mysqli-database-class": "dev-master#5db63a6888439a00b4a9bacc21cbd0e24f9ac113"
 	}
 }
 ```
+The database library is pinned to a reviewed commit, so a new push to its `master` branch can't change your app without you
+choosing to update. Composer only honors commit pins in your app's own `composer.json`, which is why it's listed here. Everything
+else installs from stable releases. Commit the `composer.lock` file Composer creates.
 Alternatively you can simply download the contents of [this file](https://raw.githubusercontent.com/kevinkaske/pooch/master/setup/base/composer.json)
 to your application dir.
 
@@ -157,6 +162,15 @@ move one over:
    to `public/assets/`.
 5. Set `$config['job_key']` to a long random value (for example the output of `php -r 'echo bin2hex(random_bytes(32));'`).
    Jobs no longer run with the old placeholder key, in any environment.
+6. Turn on [CSRF protection](#forms-and-csrf-protection): add `<?php echo csrfField(); ?>` to every form that posts to your app
+   and `<?php echo csrfMetaTag(); ?>` to your layout's `<head>`, then set `$config['csrf_protection'] = true;`. It stays off
+   until you set it, so older forms keep working while you update them.
+7. Raise `$config['password_options']` to `['cost' => 12]`. Existing hashes keep working; to upgrade them, call
+   `password_needs_rehash()` after a successful `password_verify()` and save a new hash when it returns true.
+8. Check calls to `$this->redirect()` that send visitors to another site. They now need `true` as a second argument (see
+   [Redirects](#redirects)).
+9. Replace `"minimum-stability": "dev"` in your `composer.json` with the requirements shown in
+   [Manual Installation](#manual-installation), then run `composer update`.
 
 ## Getting Started
 ### Servers
@@ -259,7 +273,7 @@ Create a blank text document at views/dogs/index.php with the following code:
 ```php
 <?php
   foreach ($view_data['dogs'] as $dog) {
-    echo $dog['name'].'<br>';
+    echo h($dog['name']).'<br>';
   }
 ?>
 ```
@@ -279,7 +293,8 @@ All application configuration lives in `config/config.php` in the global `$confi
 | `$config['root_controller']` / `$config['root_action']` | The controller and action called for `/`. Defaults to `welcome` / `index`. |
 | `$config['404_page']` | Path (relative to the app root) of the page shown when a controller or action can't be found. |
 | `$config['job_key']` | Secret key required to run [scheduled jobs](#scheduled-jobs) in every environment. The installer sets a random one; jobs refuse to run while it is empty or still the old placeholder. |
-| `$config['password_options']` | Options you can pass to PHP's `password_hash()`, e.g. `['cost' => 6]`. |
+| `$config['password_options']` | Options you can pass to PHP's `password_hash()`. New apps use `['cost' => 12]`; don't go lower. |
+| `$config['csrf_protection']` | When `true`, POST, PUT, PATCH and DELETE requests need a valid CSRF token (see [Forms and CSRF Protection](#forms-and-csrf-protection)). On in new apps; off when the setting is missing. |
 | `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details. |
 
 The config file also sets the timezone, locale and PHP error reporting. You are free to add your own application specific
@@ -358,7 +373,9 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->controller`, `$this->action`, `$this->id` | The current controller name, action name and ID from the URL. |
 | `$this->query_string` | Parsed query string values. |
 | `$this->response_type` | `'html'`, `'json'` or `'xml'` (see [JSON and XML Responses](#json-and-xml-responses)). |
-| `$this->redirect($url)` | Sends a redirect and stops execution. Flash messages are kept for the next request. |
+| `$this->redirect($url, $allow_external = false)` | Sends a redirect and stops execution. Flash messages are kept for the next request. See [Redirects](#redirects). |
+| `$this->halt($status, $message)` | Sends a status code and message and stops without rendering the view. |
+| `$this->csrf_exempt_actions` | Actions in this controller that skip the CSRF check (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->addToApplicationData($key, $value)` | Adds data to `$application_data`, which is available in layouts, views and partials. Handy for things like the current user's name in a navigation bar. |
 | `$this->sendMessageToConsole($var)` | `var_dump`s a value to the PHP built in server's console. See [Debugging](#debugging). |
 
@@ -384,6 +401,17 @@ class DogsController extends ApplicationController{
 
 The view is rendered automatically once the action finishes, so there's no need to call a render function.
 
+### Redirects
+`$this->redirect('/dogs')` sends the visitor to a path in your app. Full URLs on your app's own address
+(`$config['address']`) work too.
+
+To protect against open redirects, Pooch won't send visitors to another site unless you pass `true` as the second argument.
+Do that only for addresses you chose yourself, never for one taken from the request:
+```php
+$this->redirect('https://checkout.stripe.com/...', true);
+```
+A refused redirect goes to your app's home page instead, and a message explaining why is written to the error log.
+
 ## Views and Layouts
 Once the correct action/function has been called everything will be displayed using first the layout and then the view.
 
@@ -405,6 +433,14 @@ Views are plain PHP files. The following variables are available inside layouts,
 RESTful routes are a good way to keep your application organized. Pooch, however, does not force your application to be RESTful.
 If you would like to call an action function display instead of show, go for it.
 
+### Escaping Output
+Views print exactly what you echo. Wrap anything that came from a visitor or the database in `h()`, so it can't inject HTML or
+JavaScript into your page (cross-site scripting):
+```php
+<p>Hello, <?php echo h($view_data['user']['name']); ?></p>
+<input type="text" name="name" value="<?php echo h($dog['name']); ?>">
+```
+
 ### Partials
 Reuse snippets of markup with `includePartial()`. The path is relative to the `views` directory:
 ```php
@@ -414,6 +450,9 @@ Reuse snippets of markup with `includePartial()`. The path is relative to the `v
 ### View Helpers
 | Helper | Description |
 | --- | --- |
+| `h($value)` | Escapes a value for safe output in HTML text and attributes. |
+| `csrfField()` | Hidden form field with the CSRF token. Put it in every form that posts to your app. |
+| `csrfMetaTag()` | `<meta name="csrf-token">` tag for your layout, so JavaScript can read the token. |
 | `renderView()` | Renders the current action's view (call this from your layout). |
 | `includePartial($path)` | Includes `views/{$path}.php`. |
 | `getAddress()` | Returns the application's base address, including the controller indent directory if one is set. Use it to build links: `<a href="<?php echo getAddress(); ?>/dogs">`. |
@@ -421,6 +460,45 @@ Reuse snippets of markup with `includePartial()`. The path is relative to the `v
 | `getImage($name)` | Returns the URL for an image in `assets/img/`. In production a deploy ID is appended for cache busting. |
 | `cssTags()` / `jsTags()` | Output the `<link>` and `<script>` tags for your assets. |
 | `getValueIfExists($val)` | Returns the value, or an empty string if it isn't set. |
+
+## Forms and CSRF Protection
+Cross-site request forgery (CSRF) is when another website makes a visitor's browser send a request to your app, for example a
+hidden form that deletes their account. With `$config['csrf_protection']` set to `true` (the default in new apps), every POST,
+PUT, PATCH and DELETE request must include a secret token tied to the visitor's session, or Pooch responds with a 403.
+
+Add the token to every form:
+```php
+<form method="post" action="<?php echo getAddress(); ?>/dogs/create">
+  <?php echo csrfField(); ?>
+  <input type="text" name="name">
+  <button>Save</button>
+</form>
+```
+
+For JavaScript requests, put `<?php echo csrfMetaTag(); ?>` in your layout's `<head>` (new apps already have it) and send the
+token in an `X-CSRF-Token` header:
+```js
+fetch('/dogs/create', {
+  method: 'POST',
+  headers: { 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+  body: new FormData(form)
+});
+```
+
+The token is stored in the PHP session. If your app doesn't start a session itself, Pooch starts one the first time a token is
+needed, with an `HttpOnly`, `SameSite=Lax` cookie (also `Secure` over HTTPS). The check runs after your controller's
+constructor, so a session you start in `ApplicationController` is used.
+
+Actions called by other services, such as a payment webhook, can't send a token. List them in the controller and check those
+requests another way (for example, by verifying the webhook's signature):
+```php
+class PaymentsController extends ApplicationController{
+  public $csrf_exempt_actions = array('webhook');
+  ...
+}
+```
+
+GET requests are never checked, so don't use them for actions that change data.
 
 ## JSON and XML Responses
 Pooch can respond with HTML, JSON or XML from the same action. The response type is chosen from (in order):

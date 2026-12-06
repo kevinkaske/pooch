@@ -80,6 +80,14 @@ function getImage($imageName){
 	}
 }
 
+//Escape a value for safe output in HTML (text and attribute values).
+//Use it whenever you echo anything that came from a user or the database, e.g. echo h($dog['name']);
+if(!function_exists('h')){
+	function h($value){
+		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	}
+}
+
 function getValueIfExists($val){
 	if(isset($val)){
 		return $val;

@@ -1,1 +1,1 @@
-<?php echo$view_data['greeting'];?> Welcome to Pooch!
+<?php echo h($view_data['greeting']); ?> Welcome to Pooch!
