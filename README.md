@@ -11,7 +11,11 @@
 A simple lightweight PHP framework. I created Pooch while building [Where I Give](http://whereigiveapp.com/), an application
 to make it easy for non-profit organizations to receive donations online.
 
+**New to Pooch?** [Build a Web App with Pooch](TUTORIAL.md) walks you through a complete app, step by step: a database
+table, a controller, views, forms with validation, and adding, editing and deleting records.
+
 ## Table of Contents
+- [Tutorial: Build a Web App with Pooch](TUTORIAL.md)
 - [About](#about)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -184,6 +188,9 @@ move one over:
     `ALTER TABLE dogs CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` (back up first).
 
 ## Getting Started
+This section covers the basics. For a complete walkthrough that builds a working app to list, view, add, edit and delete
+records, see [Build a Web App with Pooch](TUTORIAL.md).
+
 ### Servers
 #### Built in PHP Server
 A router.php file is included to let you serve your application from PHPs built in server. Simply run the following command
