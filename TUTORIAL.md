@@ -563,7 +563,7 @@ Open http://localhost:8000 and:
 
 1. The list is empty. Click **Add a dog**.
 2. Click **Add dog** without typing anything. The form comes back with "Name is required."
-3. Add a dog called `Emma 🐶`, breed `Beagle`, age `4`. You land on her page with a green "was added" message.
+3. Add a dog called `Emma 🐶`, breed `Pittie`, age `4`. You land on her page with a green "was added" message.
    Refresh, and the message is gone. Flash messages show once.
 4. Click **Edit**, enter `99` as the age and save. The form shows the error and keeps what you typed.
 5. Fix the age and save.
@@ -597,7 +597,7 @@ curl -H "Accept: application/json" http://localhost:8000/dogs/show/1
 ```
 
 ```json
-[{"id":1,"name":"Emma 🐶","breed":"Beagle","age":5,"notes":"","created_at":"2026-12-06 19:55:54","updated_at":"2026-12-06 19:57:30"}]
+[{"id":1,"name":"Emma 🐶","breed":"Pittie","age":5,"notes":"","created_at":"2026-12-06 19:55:54","updated_at":"2026-12-06 19:57:30"}]
 ```
 
 The same actions, database code and 404 handling serve both the web pages and the API.
