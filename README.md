@@ -418,6 +418,7 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->response_type` | `'html'`, `'json'` or `'xml'` (see [JSON and XML Responses](#json-and-xml-responses)). |
 | `$this->redirect($url, $allow_external = false)` | Sends a redirect and stops execution. Flash messages are kept for the next request. See [Redirects](#redirects). |
 | `$this->halt($status, $message)` | Sends a status code and message and stops without rendering the view. |
+| `$this->notFound()` | Responds with a 404 and stops without rendering the view. HTML requests get your [error page](#error-pages); JSON and XML requests get a short error in that format. Use it when the record a URL asks for doesn't exist. |
 | `$this->csrf_exempt_actions` | Actions in this controller that skip the CSRF check (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->post_only_actions` | Actions that change data. They answer only POST, PUT, PATCH or DELETE requests, with a 405 for GET (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->addToApplicationData($key, $value)` | Adds data to `$application_data`, which is available in layouts, views and partials. Handy for things like the current user's name in a navigation bar. |
@@ -633,7 +634,8 @@ key before loading the job file and responds with a 403 if it's wrong. Jobs refu
 still the old placeholder.
 
 ## Error Pages
-When a controller or action can't be found, Pooch responds with a 404 status and the page set in `$config['404_page']`. A default
+When a controller or action can't be found, Pooch responds with a 404 status and the page set in `$config['404_page']`. Call
+`$this->notFound()` in an action to send the same response, for example when there's no record with the ID in the URL. A default
 page ships with the framework; point the config option at your own file to customize it.
 
 ## Debugging

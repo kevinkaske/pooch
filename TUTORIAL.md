@@ -289,7 +289,7 @@ class DogsController extends ApplicationController{
 		$dog = $this->db->getOne('dogs');
 
 		if(!$dog){
-			$this->halt(404, 'Dog not found');
+			$this->notFound();
 		}
 		return $dog;
 	}
@@ -350,7 +350,8 @@ How it works:
 - **Saving:** `create()` and `update()` check the form with `validate()`. If it's fine, they save, leave a flash message
   and redirect, which stops the action. If not, the action carries on and Pooch shows `create.php` or `update.php` with
   the errors and what the visitor typed.
-- **Not found:** `findDog()` stops with a 404 when there's no dog with that ID, using `$this->halt()`.
+- **Not found:** `findDog()` calls `$this->notFound()` when there's no dog with that ID. That stops the action and shows
+  the 404 page (or a JSON error for JSON requests).
 - **Private helpers:** `findDog()`, `dogFromForm()`, `postValue()` and `validate()` are `private`, so they can never be
   reached from a URL. Only public functions are actions.
 - **Form input:** `postValue()` only accepts text, so a crafted request that sends an array (`name[]=x`) gets an empty

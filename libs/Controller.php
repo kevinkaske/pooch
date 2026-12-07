@@ -140,6 +140,26 @@ Class Controller {
 		exit();
 	}
 
+	//Respond with a 404 and stop, without rendering the view. HTML requests get the
+	//page set in $config['404_page']; JSON and XML requests get a short error in
+	//that format. Use it when the record a URL asks for doesn't exist.
+	public function notFound(){
+		$this->halted = true;
+
+		if($this->response_type == 'json'){
+			http_response_code(404);
+			echo json_encode(array('error' => 'Not found'));
+			exit();
+		}
+		if($this->response_type == 'xml'){
+			http_response_code(404);
+			echo '<?xml version="1.0" encoding="UTF-8"?><error>Not found</error>';
+			exit();
+		}
+
+		renderNotFound();
+	}
+
 	//Redirect to a path in this app ("/dogs") or a full URL on this app's own address.
 	//Other sites are refused unless $allow_external is true, so a URL taken from user
 	//input (like ?return_to=) can't send visitors somewhere else.
