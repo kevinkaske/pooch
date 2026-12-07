@@ -1,0 +1,54 @@
+# Upgrading a Pooch App
+
+When you update Pooch, Composer replaces the framework in `vendor/`, but it never changes your app's own files (your
+config, layout, `.htaccess` and so on). This guide lists the changes to make yourself.
+
+- [Updating to a newer 1.x release](#updating-to-a-newer-1x-release)
+- [Moving an app from before 1.0](#moving-an-app-from-before-10)
+
+## Updating to a newer 1.x release
+Pooch 1.x releases don't break existing apps. To update, run this in your app folder:
+```shell
+composer update kevinkaske/pooch
+```
+
+Then make the changes for each release you're moving past. Everything below is optional, but recommended.
+
+| Release | What to change in your app |
+| --- | --- |
+| 1.1.0 | Copy the new `public/.htaccess` from `vendor/kevinkaske/pooch/setup/base/`. It lets Let's Encrypt reach `/.well-known/`. List each action that changes data in its controller's `$post_only_actions` (see [Forms and CSRF Protection](README.md#forms-and-csrf-protection)). |
+| 1.2.0 | Copy `public/.htaccess` again: this one also stops Apache listing folders. Use `utf8mb4` for your tables, so they can store emoji (see step 12 [below](#moving-an-app-from-before-10)). |
+| 1.3.0 | Nothing required. `$this->notFound()` is new: use it in an action when a record doesn't exist (see [Controllers](README.md#controllers)). |
+| 1.4.0 | If your deploy runs its own script to combine CSS and JavaScript, you can replace it with `vendor/bin/pooch-build` (see [DEPLOYMENT.md](DEPLOYMENT.md#every-deploy)). |
+| 1.4.1 | Add `<meta charset="utf-8">` and `<meta name="viewport" content="width=device-width, initial-scale=1">` to the `<head>` of your layout, if it doesn't have them. Without them, characters like é can show up garbled, and pages look tiny on phones. |
+
+## Moving an app from before 1.0
+Applications created before the `public/` folder existed serve their whole folder, including `phinx.yml` and `vendor/`.
+To move one over:
+
+1. Create a `public/` folder. Move `index.php`, `.htaccess` and the `assets/css/`, `assets/js/` and `assets/img/` folders
+   into `public/` (as `public/assets/css/` and so on). Leave `assets/css.php` and `assets/js.php` where they are.
+2. In `public/index.php`, change `define('ROOT', dirname(__FILE__));` to `define('ROOT', dirname(__DIR__));`.
+3. Copy the new `router.php`, the root `.htaccess` and `public/.htaccess` from `vendor/kevinkaske/pooch/setup/base/`.
+4. Point your web server's document root at `public/` (see [DEPLOYMENT.md](DEPLOYMENT.md#web-server)). Build the combined
+   CSS and JavaScript files with `vendor/bin/pooch-build` on every deploy, which writes them to `public/assets/`.
+5. Set `$config['job_key']` to a long random value (for example the output of
+   `php -r 'echo bin2hex(random_bytes(32));'`). Jobs no longer run with the old placeholder key, in any environment.
+6. Turn on [CSRF protection](README.md#forms-and-csrf-protection): add `<?php echo csrfField(); ?>` to every form that
+   posts to your app and `<?php echo csrfMetaTag(); ?>` to your layout's `<head>`, then set
+   `$config['csrf_protection'] = true;`. It stays off until you set it, so older forms keep working while you update them.
+7. Raise `$config['password_options']` to `['cost' => 12]`. Existing hashes keep working; to upgrade them, call
+   `password_needs_rehash()` after a successful `password_verify()` and save a new hash when it returns true.
+8. Check calls to `$this->redirect()` that send visitors to another site. They now need `true` as a second argument (see
+   [Redirects](README.md#redirects)).
+9. Replace `"minimum-stability": "dev"` in your `composer.json` with the requirements shown in
+   [Manual Installation](README.md#manual-installation), then run `composer update`.
+10. List each action that changes data in its controller's `$post_only_actions`, so it can't be triggered by a link (see
+    [Forms and CSRF Protection](README.md#forms-and-csrf-protection)).
+11. Copy the current `public/.htaccess` from `vendor/kevinkaske/pooch/setup/base/` again whenever you update Pooch. The
+    current one lets Let's Encrypt reach `/.well-known/` and never lists folders.
+12. Set `charset: utf8mb4` and `collation: utf8mb4_unicode_ci` in both environments of `phinx.yml`. Pooch now connects
+    with `utf8mb4`, but tables created as `utf8` still can't store emoji. Convert each one with
+    `ALTER TABLE dogs CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` (back up first).
+13. Make the changes for 1.1.0 and later in the table [above](#updating-to-a-newer-1x-release) that these steps don't
+    already cover: the layout tags from 1.4.1.

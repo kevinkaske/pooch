@@ -616,8 +616,10 @@ Most of this is already in place from the code above. Here's what each part prot
 | Error details leaking to visitors | Pooch only shows errors in development |
 
 ## 12. Put it on a server
-**Web server.** Point the site's document root at the app's `public/` folder. The README has the details for
-[Apache](README.md#apache) and [Nginx](README.md#nginx-and-other-servers). Use HTTPS.
+This step covers the essentials. [Deploying a Pooch App](DEPLOYMENT.md) has more detail and a checklist.
+
+**Web server.** Point the site's document root at the app's `public/` folder. The deployment guide has the details for
+[Apache](DEPLOYMENT.md#apache) and [Nginx](DEPLOYMENT.md#nginx-and-other-servers). Use HTTPS.
 
 **A database user for the app.** On the server, create the database and a MySQL user that can only use it. Never use
 `root` in production:

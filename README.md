@@ -13,8 +13,13 @@ A simple lightweight PHP framework.
 **New to Pooch?** [Build a Web App with Pooch](TUTORIAL.md) walks you through a complete app, step by step: a database
 table, a controller, views, forms with validation, and adding, editing and deleting records.
 
+**Other guides:** [Deploying a Pooch App](DEPLOYMENT.md) covers putting an app on a server, and
+[Upgrading a Pooch App](UPGRADING.md) covers updating Pooch and moving older apps over.
+
 ## Table of Contents
 - [Tutorial: Build a Web App with Pooch](TUTORIAL.md)
+- [Deploying a Pooch App](DEPLOYMENT.md)
+- [Upgrading a Pooch App](UPGRADING.md)
 - [About](#about)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -158,37 +163,12 @@ Only `public/` should be served by your web server. Everything else (config file
 views) stays out of reach, so database passwords and PHP files outside `public/` can't be downloaded or run directly.
 
 ### Upgrading an Older Application
-Applications created before the `public/` folder existed serve their whole folder, including `phinx.yml` and `vendor/`. To
-move one over:
-
-1. Create a `public/` folder. Move `index.php`, `.htaccess` and the `assets/css/`, `assets/js/` and `assets/img/` folders into
-   `public/` (as `public/assets/css/` and so on). Leave `assets/css.php` and `assets/js.php` where they are.
-2. In `public/index.php`, change `define('ROOT', dirname(__FILE__));` to `define('ROOT', dirname(__DIR__));`.
-3. Copy the new `router.php`, the root `.htaccess` and `public/.htaccess` from `vendor/kevinkaske/pooch/setup/base/`.
-4. Point your web server's document root at `public/`, and have your deploy script write the combined CSS and JavaScript files
-   to `public/assets/`.
-5. Set `$config['job_key']` to a long random value (for example the output of `php -r 'echo bin2hex(random_bytes(32));'`).
-   Jobs no longer run with the old placeholder key, in any environment.
-6. Turn on [CSRF protection](#forms-and-csrf-protection): add `<?php echo csrfField(); ?>` to every form that posts to your app
-   and `<?php echo csrfMetaTag(); ?>` to your layout's `<head>`, then set `$config['csrf_protection'] = true;`. It stays off
-   until you set it, so older forms keep working while you update them.
-7. Raise `$config['password_options']` to `['cost' => 12]`. Existing hashes keep working; to upgrade them, call
-   `password_needs_rehash()` after a successful `password_verify()` and save a new hash when it returns true.
-8. Check calls to `$this->redirect()` that send visitors to another site. They now need `true` as a second argument (see
-   [Redirects](#redirects)).
-9. Replace `"minimum-stability": "dev"` in your `composer.json` with the requirements shown in
-   [Manual Installation](#manual-installation), then run `composer update`.
-10. List each action that changes data in its controller's `$post_only_actions`, so it can't be triggered by a link (see
-    [Forms and CSRF Protection](#forms-and-csrf-protection)).
-11. Copy the current `public/.htaccess` from `vendor/kevinkaske/pooch/setup/base/` again whenever you update Pooch. The
-    current one lets Let's Encrypt reach `/.well-known/` and never lists folders.
-12. Set `charset: utf8mb4` and `collation: utf8mb4_unicode_ci` in both environments of `phinx.yml`. Pooch now connects with
-    `utf8mb4`, but tables created as `utf8` still can't store emoji. Convert each one with
-    `ALTER TABLE dogs CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` (back up first).
+To update Pooch, or to move an app made before Pooch 1.0 into the `public/` folder layout, see
+[Upgrading a Pooch App](UPGRADING.md).
 
 ## Getting Started
-This section covers the basics. For a complete walkthrough that builds a working app to list, view, add, edit and delete
-records, see [Build a Web App with Pooch](TUTORIAL.md).
+This section covers running your app on your own computer and connecting it to a database. To build your first pages,
+follow [Build a Web App with Pooch](TUTORIAL.md), which makes a working app to list, view, add, edit and delete records.
 
 ### Servers
 #### Built in PHP Server
@@ -204,37 +184,9 @@ New applications are already set up for this: in development, `$config['address'
 `$config['controller_indent']` to `false`. If you serve the app from a different address or port, change these in
 `config/config.php` (see [Configuration](#configuration)).
 
-#### Apache
-Set your site's document root to the application's `public/` folder. `public/.htaccess` routes requests through index.php and
-removes index.php from the URL.
-
-If your host won't let you change the document root, point it at the application folder instead: the `.htaccess` file there
-sends every request into `public/`, so nothing else can be downloaded.
-
-#### Nginx and Other Servers
-If you are using a webserver besides Apache, set the document root to `public/` and configure it to rewrite the URL and pass
-the request through index.php. Nginx ignores `.htaccess` files, so its configuration also has to block hidden files itself.
-Something like the following works with PHP-FPM (adjust the socket path to your server):
-```nginx
-root /var/www/pound/public;
-index index.php;
-
-# Never serve hidden files such as .env or .htaccess, but allow /.well-known/ for Let's Encrypt
-location ~ /\.(?!well-known/) {
-    deny all;
-}
-
-location / {
-    try_files $uri $uri/ /index.php?$query_string;
-}
-
-location ~ \.php$ {
-    try_files $uri =404;
-    include fastcgi_params;
-    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
-}
-```
+#### Apache, Nginx and Production Servers
+To serve your app with Apache or Nginx, and everything else about putting it on a real server, see
+[Deploying a Pooch App](DEPLOYMENT.md).
 
 ### Database Setup
 We are now ready to hook the database up. You can either use a GUI tool like MySQL Workbench or the MySQL CLI. To create a DB named
@@ -247,77 +199,26 @@ CREATE DATABASE pound CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 You will then need to update the config files to point at this new database. Update the database connection details in both
 config/config.php and phinx.yml files.
 
-The development settings use MySQL's local `root` account for convenience. For production, create a MySQL user just for your
-app, with a strong password and access to only its own database, and put it in the production blocks of both files:
-```sql
-CREATE USER 'pound_app'@'localhost' IDENTIFIED BY 'a-long-random-password';
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP ON pound.* TO 'pound_app'@'localhost';
-```
+The development settings use MySQL's local `root` account for convenience. Production should use a MySQL user made just
+for your app (see [Deploying a Pooch App](DEPLOYMENT.md#database)).
 
 ### Database Migrations
-Database migrations give you a way of keeping track of changes to your database schema in source control. This way you can keep your
-various database environments in sync.
+Migrations keep track of changes to your database tables in source control, so every copy of your app (yours, a
+teammate's, the server's) has the same tables. Pooch uses [Phinx](https://book.cakephp.org/phinx/0/en/index.html) for them.
 
-Let's create a table for our new dog pound app called "dogs". We use the following command to create a migration:
+Create a migration, then edit the file it makes in `migrations/`:
 ```shell
-php vendor/bin/phinx create CreateDogs
+vendor/bin/phinx create CreateDogs
 ```
 
-This will create a file in the migrations folder with a time stamp and the name CreateDogs. This will look something like
-20151113201209_create_dogs.php. You will then need to edit the contents of the file. You can find more information on how
-the Phinx migration files work [here](https://book.cakephp.org/phinx/0/en/index.html). For now we will just edit the file to look like the
-following:
-```php
-<?php
-use Phinx\Migration\AbstractMigration;
-
-class CreateDogs extends AbstractMigration{
-  public function change(){
-    $dogs = $this->table('dogs');
-    $dogs->addColumn('name', 'string')
-         ->addColumn('age', 'string')
-         ->save();
-  }
-}
-?>
+Apply every migration that hasn't run yet:
+```shell
+vendor/bin/phinx migrate
 ```
 
-Now let's run this migration and add the "dogs" table to the database. Run `php vendor/bin/phinx migrate` from the command line to run
-this migration.
-
-### Controllers and Views
-We now have a place to store the dogs that are in the dog pound. How are we going to allow people to view, add, and update these dogs?
-We need to create a dogs controller and views to go along with it.
-
-Create a blank text document at controllers/dogs_controller.php. In this file put the following code:
-```php
-<?php
-class DogsController extends ApplicationController{
-  function index(){
-    //Create an array to hold values to pass to view
-    $values = array();
-
-    //Get all of the dogs in DB
-    $values['dogs'] = $this->db->get("dogs");
-
-    //Send array to view
-    $this->values = $values;
-  }
-}
-?>
-```
-
-Create a blank text document at views/dogs/index.php with the following code:
-```php
-<?php
-  foreach ($view_data['dogs'] as $dog) {
-    echo h($dog['name']).'<br>';
-  }
-?>
-```
-
-Now manually adding a new record (through a tool like Sequel Pro or MySQL Workbench) to the database table will make it appear
-when you navigate to http://localhost:8000/dogs.
+The tutorial's [Create the dogs table](TUTORIAL.md#3-create-the-dogs-table) step shows a complete migration. The
+[Phinx documentation](https://book.cakephp.org/phinx/0/en/migrations.html) covers columns, indexes and changing existing
+tables.
 
 ## Configuration
 All application configuration lives in `config/config.php` in the global `$config` array.
@@ -334,7 +235,7 @@ All application configuration lives in `config/config.php` in the global `$confi
 | `$config['password_options']` | Options you can pass to PHP's `password_hash()`. New apps use `['cost' => 12]`; don't go lower. |
 | `$config['security_headers']` | Pooch sends headers that stop other sites showing your pages in a frame (clickjacking), stop browsers guessing content types, limit the `Referer` sent to other sites, and remove the `X-Powered-By` header that names your PHP version. Set to `false` to turn them off, for example if your app must be embedded in another site. You can also replace any one of them with your own `header()` call. |
 | `$config['csrf_protection']` | When `true`, POST, PUT, PATCH and DELETE requests need a valid CSRF token (see [Forms and CSRF Protection](#forms-and-csrf-protection)). On in new apps; off when the setting is missing. |
-| `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details, set separately for production and development. Production should use a dedicated MySQL user, never `root` (see [Database Setup](#database-setup)). |
+| `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details, set separately for production and development. Production should use a dedicated MySQL user, never `root` (see [Deploying a Pooch App](DEPLOYMENT.md#database)). |
 | `$config['db_port']`, `db_socket` | Optional. A port other than 3306, or a Unix socket path, for the MySQL connection. |
 | `$config['db_charset']` | Optional. The connection's character set. Defaults to `utf8mb4`, which stores every Unicode character including emoji. MySQL's older `utf8` can't, and saving such text with it fails with an error. |
 
@@ -603,7 +504,8 @@ In **development** each file gets its own tag so you can debug them individually
 single combined file (`public/assets/css/master{$css_md5}.css` and `public/assets/js/master{$js_md5}.js`), and reads their
 names from a `deploy_id.php` file in the app folder. Production won't start without that file.
 
-Build them with the command that comes with Pooch. Run it from the app folder on every deploy, after copying the new code:
+Build them with the command that comes with Pooch. Run it from the app folder on every deploy, after copying the new code
+(see [Deploying a Pooch App](DEPLOYMENT.md#every-deploy)):
 ```shell
 vendor/bin/pooch-build
 ```
