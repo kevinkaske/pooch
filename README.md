@@ -277,7 +277,9 @@ $config['stripe_key'] = envRequired('STRIPE_KEY');    //stops with an error when
 ```
 
 New apps also read a `.env` file in the app folder, if there is one, with lines like `DB_PASSWORD="a-long-password"` (see
-`.env.example`). Real environment variables take priority over it. New apps' `.gitignore` keeps `.env` out of git.
+`.env.example`). It's read the same way as by [phpdotenv](https://github.com/vlucas/phpdotenv): `#` starts a comment
+anywhere in an unquoted value, so `KEY=   # fill this in` leaves `KEY` empty. Put a value in quotes if it contains `#` or
+spaces. Real environment variables take priority over the file. New apps' `.gitignore` keeps `.env` out of git.
 
 To use `env()` in an older app's `config/config.php`, load `vendor/autoload.php` before `lib/autoload.php` in
 `public/index.php`, and add `loadEnvFile(ROOT.'/.env');` at the top of `lib/autoload.php` if you want a `.env` file.

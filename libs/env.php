@@ -50,14 +50,60 @@ if(!function_exists('envRequired')){
 	}
 }
 
+//The value part of a NAME=value line, after the "=" and any spaces, or null when
+//it can't be read (see loadEnvFile())
+function poochParseEnvValue($raw){
+	if($raw === ''){
+		return '';
+	}
+
+	$quote = $raw[0];
+	if($quote !== '"' && $quote !== "'"){
+		//Unquoted: everything up to a "#" is the value, so an empty value followed by a
+		//comment stays empty
+		$comment = strpos($raw, '#');
+		return rtrim($comment === false ? $raw : substr($raw, 0, $comment));
+	}
+
+	//Find the closing quote. In double quotes, a backslash escapes the next character.
+	$end = false;
+	for($i = 1, $length = strlen($raw); $i < $length; $i++){
+		if($quote === '"' && $raw[$i] === '\\'){
+			$i++;
+		}elseif($raw[$i] === $quote){
+			$end = $i;
+			break;
+		}
+	}
+	if($end === false){
+		return null;
+	}
+	$rest = trim(substr($raw, $end + 1));
+	if($rest !== '' && $rest[0] !== '#'){
+		return null;
+	}
+
+	$value = substr($raw, 1, $end - 1);
+	if($quote === '"'){
+		$value = preg_replace_callback('/\\\\(.)/s', function($match){
+			$escapes = array('n' => "\n", 't' => "\t", 'r' => "\r", '"' => '"', '\\' => '\\', '$' => '$');
+			return isset($escapes[$match[1]]) ? $escapes[$match[1]] : '\\'.$match[1];
+		}, $value);
+	}
+	return $value;
+}
+
 if(!function_exists('loadEnvFile')){
 	//Loads NAME=value lines from a .env file into $_ENV and $_SERVER. Variables already
 	//set in the real environment win, so a server's own settings are never replaced.
 	//Returns how many variables it set (0 when the file doesn't exist).
 	//
-	//Supported: "# comments", blank lines, an optional "export " before the name,
-	//"double quoted" values (with \n, \" and \\), 'single quoted' values (taken as
-	//they are), and unquoted values, which end at " #".
+	//Reads lines the way phpdotenv does: "# comments", blank lines, an optional
+	//"export " before the name, "double quoted" values (with \n, \t, \", \\ and \$),
+	//'single quoted' values (taken as they are), and unquoted values, which end at the
+	//first "#". So "KEY=   # note" sets KEY to an empty string, never to the note:
+	//quote a value that contains "#". A line whose quotes don't close, or that has
+	//something other than a comment after the closing quote, is skipped and logged.
 	function loadEnvFile($path){
 		if(!is_file($path) || !is_readable($path)){
 			return 0;
@@ -79,19 +125,10 @@ if(!function_exists('loadEnvFile')){
 				error_log('Pooch: skipped line '.($number + 1).' of '.$path.': expected NAME=value.');
 				continue;
 			}
-			$value = trim(substr($line, $equals + 1));
-
-			$quote = $value !== '' ? $value[0] : '';
-			if(($quote === '"' || $quote === "'") && strlen($value) >= 2 && substr($value, -1) === $quote){
-				$value = substr($value, 1, -1);
-				if($quote === '"'){
-					$value = strtr($value, array('\\n' => "\n", '\\"' => '"', '\\\\' => '\\'));
-				}
-			}else{
-				$comment = strpos($value, ' #');
-				if($comment !== false){
-					$value = rtrim(substr($value, 0, $comment));
-				}
+			$value = poochParseEnvValue(ltrim(substr($line, $equals + 1)));
+			if($value === null){
+				error_log('Pooch: skipped line '.($number + 1).' of '.$path.': a quoted value must end with its closing quote, followed only by a comment.');
+				continue;
 			}
 
 			if(getenv($name, true) !== false || (isset($_ENV[$name]) && $_ENV[$name] !== '')){
