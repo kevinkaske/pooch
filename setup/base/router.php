@@ -6,7 +6,8 @@
 //folder can't be downloaded or run directly.
 $public_dir = realpath(__DIR__ . '/public');
 $request_path = rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
-$file = realpath($public_dir . '/' . ltrim($request_path, '/'));
+//realpath() throws on a null byte (%00), so treat such a path as "not a file"
+$file = str_contains($request_path, "\0") ? false : realpath($public_dir . '/' . ltrim($request_path, '/'));
 
 if ($file !== false
 	&& is_file($file)
