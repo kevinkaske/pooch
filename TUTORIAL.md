@@ -22,10 +22,10 @@ Every file in this guide is shown in full, so you can copy each one as you go.
 - [2. Set up the database](#2-set-up-the-database)
 - [3. Create the dogs table](#3-create-the-dogs-table)
 - [4. Make dogs the home page](#4-make-dogs-the-home-page)
-- [5. The layout](#5-the-layout)
-- [6. The controller](#6-the-controller)
-- [7. The views](#7-the-views)
-- [8. Add some style](#8-add-some-style)
+- [5. Add some style](#5-add-some-style)
+- [6. The layout](#6-the-layout)
+- [7. The controller](#7-the-controller)
+- [8. The views](#8-the-views)
 - [9. Try it out](#9-try-it-out)
 - [10. A JSON API for free](#10-a-json-api-for-free)
 - [11. How the app stays safe](#11-how-the-app-stays-safe)
@@ -149,7 +149,35 @@ $config['root_action'] = 'index';
 You won't need the welcome page any more, so delete `controllers/welcome_controller.php` and the `views/welcome/`
 folder.
 
-## 5. The layout
+## 5. Add some style
+Start with the styles, so each page looks right as soon as you build it (and matches the screenshots in this guide). The
+starter app's stylesheet is `public/assets/css/style.css`, already loaded by `cssTags()` in the layout. Replace it with:
+
+```css
+body { margin: 0; font-family: system-ui, sans-serif; color: #222; background: #faf8f5; }
+header { padding: 16px 24px; background: #5b3a8e; }
+header .logo { color: #fff; font-weight: 700; font-size: 20px; text-decoration: none; }
+main { max-width: 760px; margin: 0 auto; padding: 24px; }
+a { color: #5b3a8e; }
+.title { display: flex; align-items: center; justify-content: space-between; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { padding: 10px; border-bottom: 1px solid #e5e0da; text-align: left; }
+dt { font-weight: 700; margin-top: 12px; }
+dd { margin: 4px 0 0; }
+label { display: block; margin-top: 16px; font-weight: 600; }
+input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
+.actions { display: flex; gap: 12px; align-items: center; margin-top: 20px; }
+.actions form { margin: 0; }
+.button, button { padding: 8px 16px; border: 0; border-radius: 6px; background: #5b3a8e; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+button.danger { background: #b3261e; }
+.notice { padding: 12px; border-radius: 6px; background: #e3f4e5; }
+.errors { padding: 12px; border-radius: 6px; background: #fbe4e2; }
+```
+
+To add more stylesheets or scripts later, list them in `assets/css.php` and `assets/js.php` (see
+[Assets](README.md#assets-css-javascript-and-images)).
+
+## 6. The layout
 The layout wraps every page: the `<head>`, a header with the app's name, and any flash message. Replace
 `views/layouts/application.php` with:
 
@@ -195,7 +223,7 @@ A few things to notice:
 - `renderView()` is where the current page's view goes.
 - `getAddress()` returns the app's address (`http://localhost:8000`), so links keep working if the app moves.
 
-## 6. The controller
+## 7. The controller
 A controller is a class whose public functions are the pages of your app. Pooch maps each URL to one of them:
 
 | URL | Method | Action | What it does | View |
@@ -361,10 +389,9 @@ How it works:
 - **Form input:** `postValue()` only accepts text, so a crafted request that sends an array (`name[]=x`) gets an empty
   value instead of an error.
 
-## 7. The views
+## 8. The views
 Views are plain PHP files that print HTML. Wrap every value that came from a visitor or the database in `h()`, which
-escapes it so it can't inject HTML or JavaScript into the page. The screenshots show each page as it looks once you've added
-the styles in [step 8](#8-add-some-style).
+escapes it so it can't inject HTML or JavaScript into the page.
 
 ### The list
 Create `views/dogs/index.php`:
@@ -525,34 +552,6 @@ Create `views/dogs/edit.php`:
 <img src="assets/tutorial/edit.png" alt="The Edit Emma form, filled in with her current details, with Save changes and Cancel" width="720">
 
 And `views/dogs/update.php` with **exactly the same contents**, for the same reason.
-
-## 8. Add some style
-The starter app's stylesheet is `public/assets/css/style.css`, already loaded by `cssTags()` in the layout. Replace it
-with:
-
-```css
-body { margin: 0; font-family: system-ui, sans-serif; color: #222; background: #faf8f5; }
-header { padding: 16px 24px; background: #5b3a8e; }
-header .logo { color: #fff; font-weight: 700; font-size: 20px; text-decoration: none; }
-main { max-width: 760px; margin: 0 auto; padding: 24px; }
-a { color: #5b3a8e; }
-.title { display: flex; align-items: center; justify-content: space-between; }
-table { width: 100%; border-collapse: collapse; background: #fff; }
-th, td { padding: 10px; border-bottom: 1px solid #e5e0da; text-align: left; }
-dt { font-weight: 700; margin-top: 12px; }
-dd { margin: 4px 0 0; }
-label { display: block; margin-top: 16px; font-weight: 600; }
-input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; }
-.actions { display: flex; gap: 12px; align-items: center; margin-top: 20px; }
-.actions form { margin: 0; }
-.button, button { padding: 8px 16px; border: 0; border-radius: 6px; background: #5b3a8e; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
-button.danger { background: #b3261e; }
-.notice { padding: 12px; border-radius: 6px; background: #e3f4e5; }
-.errors { padding: 12px; border-radius: 6px; background: #fbe4e2; }
-```
-
-To add more stylesheets or scripts later, list them in `assets/css.php` and `assets/js.php` (see
-[Assets](README.md#assets-css-javascript-and-images)).
 
 ## 9. Try it out
 Open http://localhost:8000 and:
