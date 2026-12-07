@@ -181,6 +181,10 @@ The layout wraps every page: the `<head>`, a header with the app's name, and any
 </html>
 ```
 
+<img src="assets/tutorial/layout-flash.png" alt="The layout around a dog's page: the purple header, and a green flash message after adding a dog" width="720">
+
+*The layout wraps every page. Here it shows the header and the flash message left after adding a dog.*
+
 A few things to notice:
 
 - `csrfMetaTag()` puts the visitor's CSRF token in the page, for JavaScript that needs to send it. Forms get their own
@@ -359,7 +363,8 @@ How it works:
 
 ## 7. The views
 Views are plain PHP files that print HTML. Wrap every value that came from a visitor or the database in `h()`, which
-escapes it so it can't inject HTML or JavaScript into the page.
+escapes it so it can't inject HTML or JavaScript into the page. The screenshots show each page as it looks once you've added
+the styles in [step 8](#8-add-some-style).
 
 ### The list
 Create `views/dogs/index.php`:
@@ -390,6 +395,8 @@ Create `views/dogs/index.php`:
 	</table>
 <?php } ?>
 ```
+
+<img src="assets/tutorial/index.png" alt="The list of dogs: a table of names, breeds and ages with Edit links, and an Add a dog button" width="720">
 
 ### One dog
 Create `views/dogs/show.php`:
@@ -425,6 +432,8 @@ Create `views/dogs/show.php`:
 	<a href="<?php echo getAddress(); ?>/dogs">Back to all dogs</a>
 </div>
 ```
+
+<img src="assets/tutorial/show.png" alt="Emma's page: her breed, age, notes and arrival date, with Edit, Delete and Back to all dogs" width="720">
 
 Deleting is a small form rather than a link, because it changes data: it sends a POST with the CSRF token from
 `csrfField()`. `onsubmit` asks the visitor to confirm first. `nl2br(h(...))` keeps the line breaks in the notes while
@@ -484,6 +493,10 @@ if(isset($dog['id'])){
 </form>
 ```
 
+<img src="assets/tutorial/create-errors.png" alt="The add form after submitting it empty, with the errors listed in a red box above the fields" width="720">
+
+*When the form has errors, they're listed above the fields.*
+
 The form works out whether it's adding or editing from whether the dog has an `id`. `csrfField()` adds a hidden field with
 the visitor's CSRF token, which Pooch checks when the form is posted.
 
@@ -496,6 +509,8 @@ Each page includes the partial. Create `views/dogs/new.php`:
 <?php includePartial('dogs/_form'); ?>
 ```
 
+<img src="assets/tutorial/new.png" alt="The empty Add a dog form with Name, Breed, Age and Notes fields" width="720">
+
 Then create `views/dogs/create.php` with **exactly the same contents**. When an added dog has errors, the `create()`
 action doesn't redirect, so Pooch shows `create.php`: the same form, now with the errors and the visitor's input.
 
@@ -506,6 +521,8 @@ Create `views/dogs/edit.php`:
 
 <?php includePartial('dogs/_form'); ?>
 ```
+
+<img src="assets/tutorial/edit.png" alt="The Edit Emma form, filled in with her current details, with Save changes and Cancel" width="720">
 
 And `views/dogs/update.php` with **exactly the same contents**, for the same reason.
 
