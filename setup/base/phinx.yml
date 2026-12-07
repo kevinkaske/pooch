@@ -12,7 +12,8 @@ environments:
         user: root
         pass: ''
         port: 3306
-        charset: utf8
+        charset: utf8mb4
+        collation: utf8mb4_unicode_ci
 
     # Use a MySQL user made just for this app, with a strong password. Never root.
     production:
@@ -22,4 +23,5 @@ environments:
         user: your_db_user
         pass: your_db_password
         port: 3306
-        charset: utf8
+        charset: utf8mb4
+        collation: utf8mb4_unicode_ci

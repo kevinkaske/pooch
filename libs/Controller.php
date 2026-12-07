@@ -87,8 +87,17 @@ Class Controller {
 			$this->validateJobKey();
 		}
 
-		//Create DB connection
-		$db = new MysqliDb ($this->config['db_host'], $this->config['db_username'], $this->config['db_password'], $this->config['db_database']);
+		//Create DB connection. It defaults to utf8mb4: MySQL's "utf8" can't hold emoji
+		//and other 4-byte characters, so saving them would throw an exception.
+		$db = new MysqliDb(
+			$this->config['db_host'],
+			$this->config['db_username'],
+			$this->config['db_password'],
+			$this->config['db_database'],
+			isset($this->config['db_port']) ? $this->config['db_port'] : null,
+			isset($this->config['db_charset']) ? $this->config['db_charset'] : 'utf8mb4',
+			isset($this->config['db_socket']) ? $this->config['db_socket'] : null
+		);
 		$this->db = $db;
 
 		$this->values = array();

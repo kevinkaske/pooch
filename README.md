@@ -177,6 +177,11 @@ move one over:
    [Manual Installation](#manual-installation), then run `composer update`.
 10. List each action that changes data in its controller's `$post_only_actions`, so it can't be triggered by a link (see
     [Forms and CSRF Protection](#forms-and-csrf-protection)).
+11. Copy the current `public/.htaccess` from `vendor/kevinkaske/pooch/setup/base/` again whenever you update Pooch. The
+    current one lets Let's Encrypt reach `/.well-known/` and never lists folders.
+12. Set `charset: utf8mb4` and `collation: utf8mb4_unicode_ci` in both environments of `phinx.yml`. Pooch now connects with
+    `utf8mb4`, but tables created as `utf8` still can't store emoji. Convert each one with
+    `ALTER TABLE dogs CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` (back up first).
 
 ## Getting Started
 ### Servers
@@ -230,7 +235,7 @@ We are now ready to hook the database up. You can either use a GUI tool like MyS
 "pound" using the CLI type the following:
 ```shell
 mysql -u root -p
-CREATE DATABASE pound;
+CREATE DATABASE pound CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
 You will then need to update the config files to point at this new database. Update the database connection details in both
@@ -321,9 +326,11 @@ All application configuration lives in `config/config.php` in the global `$confi
 | `$config['404_page']` | Path (relative to the app root) of the page shown when a controller or action can't be found. |
 | `$config['job_key']` | Secret key required to run [scheduled jobs](#scheduled-jobs) in every environment. The installer sets a random one; jobs refuse to run while it is empty or still the old placeholder. |
 | `$config['password_options']` | Options you can pass to PHP's `password_hash()`. New apps use `['cost' => 12]`; don't go lower. |
-| `$config['security_headers']` | Pooch sends headers that stop other sites showing your pages in a frame (clickjacking), stop browsers guessing content types, and limit the `Referer` sent to other sites. Set to `false` to turn them off, for example if your app must be embedded in another site. You can also replace any one of them with your own `header()` call. |
+| `$config['security_headers']` | Pooch sends headers that stop other sites showing your pages in a frame (clickjacking), stop browsers guessing content types, limit the `Referer` sent to other sites, and remove the `X-Powered-By` header that names your PHP version. Set to `false` to turn them off, for example if your app must be embedded in another site. You can also replace any one of them with your own `header()` call. |
 | `$config['csrf_protection']` | When `true`, POST, PUT, PATCH and DELETE requests need a valid CSRF token (see [Forms and CSRF Protection](#forms-and-csrf-protection)). On in new apps; off when the setting is missing. |
 | `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details, set separately for production and development. Production should use a dedicated MySQL user, never `root` (see [Database Setup](#database-setup)). |
+| `$config['db_port']`, `db_socket` | Optional. A port other than 3306, or a Unix socket path, for the MySQL connection. |
+| `$config['db_charset']` | Optional. The connection's character set. Defaults to `utf8mb4`, which stores every Unicode character including emoji. MySQL's older `utf8` can't, and saving such text with it fails with an error. |
 
 The config file also sets the timezone, locale and PHP error reporting. You are free to add your own application specific
 options under the "Custom Application Specific Options" section; `$config` is available in every controller (`$this->config`) and view.

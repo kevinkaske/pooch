@@ -207,7 +207,8 @@ function hideErrorsOutsideDev(){
 
 //Headers that make browsers refuse to show the app inside another site's frame
 //(clickjacking), stop them guessing content types, and limit what the Referer
-//header reveals to other sites. Turn off with $config['security_headers'] = false.
+//header reveals to other sites, and remove the X-Powered-By header that names the
+//PHP version. Turn off with $config['security_headers'] = false.
 //An app can still replace any of them by calling header() with the same name.
 function sendSecurityHeaders(){
 	global $config;
@@ -218,6 +219,9 @@ function sendSecurityHeaders(){
 	if(headers_sent()){
 		return;
 	}
+
+	//Don't tell visitors which PHP version is running
+	header_remove('X-Powered-By');
 
 	header('X-Frame-Options: SAMEORIGIN');
 	header("Content-Security-Policy: frame-ancestors 'self'");

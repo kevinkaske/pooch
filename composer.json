@@ -12,7 +12,8 @@
 		"php": ">=8.3",
 		"kevinkaske/flash": "^1.0",
 		"robmorgan/phinx": "^0.16",
-		"thingengineer/mysqli-database-class": "dev-master"
+		"thingengineer/mysqli-database-class": "dev-master",
+		"symfony/yaml": "^6.4 || ^7.0 || ^8.0"
 	},
 	"autoload": {
 		"files": [

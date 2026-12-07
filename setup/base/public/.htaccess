@@ -5,6 +5,8 @@ RewriteEngine On
 # because Let's Encrypt and other services use it to verify your domain.
 RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
 
+# Existing files are served as-is. Everything else, including folders, goes
+# through index.php, so folders are never listed even on servers that turn on
+# Apache's directory listings (Options Indexes).
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)$ index.php/$1 [L]
