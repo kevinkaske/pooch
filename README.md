@@ -202,12 +202,26 @@ sends every request into `public/`, so nothing else can be downloaded.
 
 #### Nginx and Other Servers
 If you are using a webserver besides Apache, set the document root to `public/` and configure it to rewrite the URL and pass
-the request through index.php. For Nginx, something like the following works:
+the request through index.php. Nginx ignores `.htaccess` files, so its configuration also has to block hidden files itself.
+Something like the following works with PHP-FPM (adjust the socket path to your server):
 ```nginx
 root /var/www/pound/public;
+index index.php;
+
+# Never serve hidden files such as .env or .htaccess, but allow /.well-known/ for Let's Encrypt
+location ~ /\.(?!well-known/) {
+    deny all;
+}
 
 location / {
     try_files $uri $uri/ /index.php?$query_string;
+}
+
+location ~ \.php$ {
+    try_files $uri =404;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
 }
 ```
 
@@ -459,6 +473,8 @@ JavaScript into your page (cross-site scripting):
 <p>Hello, <?php echo h($view_data['user']['name']); ?></p>
 <input type="text" name="name" value="<?php echo h($dog['name']); ?>">
 ```
+This includes flash messages: `getFlash()` returns the message exactly as it was set, so print it with
+`<?php echo h(getFlash('notice')); ?>`.
 
 ### Partials
 Reuse snippets of markup with `includePartial()`. The path is relative to the `views` directory. Each part of the path may use

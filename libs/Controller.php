@@ -30,6 +30,10 @@ function isSameOriginAsApp($url){
 		&& !isset($target['pass']);
 }
 
+//Apps often keep their own values on the controller ($this->current_user = ...).
+//This lets them do that in PHP 8.2 and later without deprecation warnings (an
+//error in future PHP versions). Controllers that extend this class inherit it.
+#[\AllowDynamicProperties]
 Class Controller {
 	public $config;
 	public $db;
