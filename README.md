@@ -83,15 +83,19 @@ file with the following contents:
 ```json
 {
 	"require": {
-		"kevinkaske/pooch": "dev-master",
-		"kevinkaske/flash": "dev-master",
+		"kevinkaske/pooch": "^1.0",
 		"thingengineer/mysqli-database-class": "dev-master#5db63a6888439a00b4a9bacc21cbd0e24f9ac113"
 	}
 }
 ```
-The database library is pinned to a reviewed commit, so a new push to its `master` branch can't change your app without you
-choosing to update. Composer only honors commit pins in your app's own `composer.json`, which is why it's listed here. Everything
-else installs from stable releases. Commit the `composer.lock` file Composer creates.
+`^1.0` installs the newest tagged Pooch 1.x release, and `composer update` moves you to later 1.x releases, never to an
+untagged change. The database library has no recent release, so it's pinned to a reviewed commit: a new push to its `master`
+branch can't change your app without you choosing to update. Composer only honors commit pins in your app's own
+`composer.json`, which is why it's listed here. Everything else installs from stable releases. Commit the `composer.lock` file
+Composer creates.
+
+To follow Pooch's latest unreleased changes instead, require `"kevinkaske/pooch": "dev-master"`.
+
 Alternatively you can simply download the contents of [this file](https://raw.githubusercontent.com/kevinkaske/pooch/master/setup/base/composer.json)
 to your application dir.
 

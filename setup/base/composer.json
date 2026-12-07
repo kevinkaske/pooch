@@ -1,7 +1,6 @@
 {
 	"require": {
-		"kevinkaske/pooch": "dev-master",
-		"kevinkaske/flash": "dev-master",
+		"kevinkaske/pooch": "^1.0",
 		"thingengineer/mysqli-database-class": "dev-master#5db63a6888439a00b4a9bacc21cbd0e24f9ac113"
 	}
 }
