@@ -5,8 +5,9 @@ ob_start();
 //ROOT is the application folder, one level above public/
 define('ROOT', dirname(__DIR__));
 
-include(ROOT.'/lib/autoload.php');
+//Composer's libraries (Pooch included) first, so config.php can use env()
 include(ROOT.'/vendor/autoload.php');
+include(ROOT.'/lib/autoload.php');
 
 if($config['env'] == 'dev'){
 	include(ROOT.'/assets/css.php');

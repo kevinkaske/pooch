@@ -13,6 +13,7 @@
 	<?php echo cssTags();?>
 </head>
 <body>
+	<?php echo flashMessages(); ?>
 	<?php echo renderView(); ?>
 </body>
 </html>

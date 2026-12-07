@@ -30,9 +30,27 @@ function isSameOriginAsApp($url){
 		&& !isset($target['pass']);
 }
 
+//Set once the response is finished another way (such as the 500 page), so the
+//controller doesn't render its view afterwards
+function poochRenderingStopped($stop = null){
+	static $stopped = false;
+	if($stop !== null){
+		$stopped = (bool)$stop;
+	}
+	return $stopped;
+}
+
 //Apps often keep their own values on the controller ($this->current_user = ...).
 //This lets them do that in PHP 8.2 and later without deprecation warnings (an
 //error in future PHP versions). Controllers that extend this class inherit it.
+//
+//$this->json() and $this->transaction() are provided through __call() rather than
+//declared as methods, so an app whose controllers already have a method with either
+//name keeps working: its own method is used.
+/**
+ * @method never json(mixed $data, int $status = 200)
+ * @method mixed transaction(callable $work)
+ */
 #[\AllowDynamicProperties]
 Class Controller {
 	public $config;
@@ -54,6 +72,7 @@ Class Controller {
 	public $post_only_actions = array();
 	private $redirecting = false;
 	private $halted = false;
+	private $rendered = false;
 
 	public function __construct($controller='', $action='', $id=''){
 		global $config, $application_data, $query_string, $response_type;
@@ -87,9 +106,19 @@ Class Controller {
 			$this->validateJobKey();
 		}
 
+		//Make every MySQL error throw an exception instead of being reported and skipped.
+		//(PHP 8.1 and later already do this unless something turned it off.)
+		if(!empty($this->config['db_strict_errors'])){
+			mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+		}
+
 		//Create DB connection. It defaults to utf8mb4: MySQL's "utf8" can't hold emoji
 		//and other 4-byte characters, so saving them would throw an exception.
-		$db = new MysqliDb(
+		//With $config['db_timezone'] set, PoochDb sets the connection's time zone
+		//when it connects. It connects on the first query, as MysqliDb does.
+		$time_zone = isset($this->config['db_timezone']) && is_string($this->config['db_timezone']) ? $this->config['db_timezone'] : '';
+		$db_class = $time_zone !== '' ? 'PoochDb' : 'MysqliDb';
+		$db = new $db_class(
 			$this->config['db_host'],
 			$this->config['db_username'],
 			$this->config['db_password'],
@@ -98,6 +127,9 @@ Class Controller {
 			isset($this->config['db_charset']) ? $this->config['db_charset'] : 'utf8mb4',
 			isset($this->config['db_socket']) ? $this->config['db_socket'] : null
 		);
+		if($db instanceof PoochDb){
+			$db->pooch_time_zone = $time_zone;
+		}
 		$this->db = $db;
 
 		$this->values = array();
@@ -105,7 +137,15 @@ Class Controller {
 		$this->layout = 'application';
 	}
 
+	//The view is normally rendered by routeRequest() through poochRender(). This
+	//catches every other way a request ends, such as jobs.
 	public function __destruct(){
+		$this->render();
+	}
+
+	//Called by routeRequest() right after the action. Not an action itself: methods
+	//declared in Controller can't be reached from a URL.
+	public function poochRender(){
 		$this->render();
 	}
 
@@ -118,9 +158,11 @@ Class Controller {
 
 		//Stopped early (see halt()) or redirected, so there is nothing to render.
 		//Flash messages are kept for the page the redirect goes to.
-		if($this->halted || $this->redirecting){
+		if($this->halted || $this->redirecting || $this->rendered || poochRenderingStopped()){
 			return;
 		}
+		//Set first, so a view that throws isn't rendered a second time by the destructor
+		$this->rendered = true;
 
 		$view_data = $this->values;
 		$view_layout = $this->layout;
@@ -167,6 +209,14 @@ Class Controller {
 		global $config;
 
 		$this->redirecting = true;
+		//303 after a form post (or PUT, PATCH, DELETE), so the browser follows it with a
+		//GET instead of sending the form again. GET and HEAD keep 302. A 3xx the app set
+		//itself (such as 307 to keep the method) is left alone.
+		$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string)$_SERVER['REQUEST_METHOD']) : 'GET';
+		$status = http_response_code();
+		if($method !== 'GET' && $method !== 'HEAD' && !headers_sent() && ($status === false || $status < 300 || $status >= 400)){
+			http_response_code(303);
+		}
 		//Percent-encode control characters and spaces. A newline would otherwise make
 		//PHP refuse the Location header and send a blank page instead of redirecting.
 		$url = preg_replace_callback('/[\x00-\x20\x7F]/', function($match){
@@ -188,6 +238,49 @@ Class Controller {
 
 		header('Location: '.$url);
 		exit();
+	}
+
+	//$this->json($data, $status) and $this->transaction($work). See the note above the class.
+	public function __call($name, $arguments){
+		$method = strtolower($name);
+		if($method === 'json'){
+			$this->poochJson(...$arguments);
+		}
+		if($method === 'transaction'){
+			return $this->poochTransaction(...$arguments);
+		}
+		throw new Error('Call to undefined method '.static::class.'::'.$name.'()');
+	}
+
+	//Send $data as JSON with this status code and stop, without rendering the view.
+	//no-store keeps browsers and proxies from caching it, since API answers are
+	//often specific to the signed-in visitor.
+	private function poochJson($data, $status = 200){
+		$body = json_encode($data, JSON_UNESCAPED_SLASHES);
+		if($body === false){
+			error_log('Pooch: json() could not encode the response: '.json_last_error_msg());
+			$status = 500;
+			$body = '{"error":"Could not encode the response"}';
+		}
+		if(!headers_sent()){
+			header('Content-Type: application/json');
+			header('Cache-Control: no-store');
+		}
+		$this->halt($status, $body);
+	}
+
+	//Run $work inside a database transaction: committed if it returns, rolled back
+	//(and the exception rethrown) if it throws. Returns what $work returns.
+	private function poochTransaction(callable $work){
+		$this->db->startTransaction();
+		try {
+			$result = $work($this->db);
+			$this->db->commit();
+			return $result;
+		} catch (Throwable $e) {
+			$this->db->rollback();
+			throw $e;
+		}
 	}
 
 	public function addToApplicationData($key, $value){

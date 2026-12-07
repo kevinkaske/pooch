@@ -1,0 +1,10 @@
+# Secrets for this machine (see .env.example)
+/.env
+
+# Installed by Composer (commit composer.lock instead)
+/vendor/
+
+# Built on each deploy by vendor/bin/pooch-build
+/deploy_id.php
+/public/assets/css/master*.css
+/public/assets/js/master*.js

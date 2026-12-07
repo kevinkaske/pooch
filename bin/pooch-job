@@ -1,0 +1,103 @@
+#!/usr/bin/env php
+<?php
+//Runs one of a Pooch app's jobs from the command line, for cron:
+//
+//  vendor/bin/pooch-job send_reminders
+//  vendor/bin/pooch-job --root=/var/www/pound send_reminders
+//
+//It runs jobs/send_reminders.php the same way a /jobs/send_reminders request does,
+//but needs no job key: anyone who can run commands on the server is trusted.
+//Exits with 0 when the job finishes and 1 when it fails.
+//
+//This file runs in the global scope (Composer's vendor/bin wrapper includes it), so
+//the app's config.php sets the global $config as usual. Its own variables start
+//with $pooch_job_ to stay out of the app's way.
+
+if(PHP_SAPI !== 'cli'){
+	exit(1);
+}
+
+function poochJobUsage($message = ''){
+	if($message !== ''){
+		fwrite(STDERR, 'Error: '.$message."\n");
+	}
+	fwrite(STDERR, "Usage: vendor/bin/pooch-job [--root=/path/to/app] <job_name>\n");
+	exit(1);
+}
+
+function poochJobIsAppRoot($folder){
+	return is_string($folder) && $folder !== ''
+		&& is_file($folder.'/lib/autoload.php') && is_file($folder.'/vendor/autoload.php');
+}
+
+$pooch_job_name = null;
+$pooch_job_root = null;
+foreach(array_slice($argv, 1) as $pooch_job_arg){
+	if(str_starts_with($pooch_job_arg, '--root=')){
+		$pooch_job_root = substr($pooch_job_arg, 7);
+	}elseif($pooch_job_arg === '-h' || $pooch_job_arg === '--help'){
+		poochJobUsage();
+	}elseif($pooch_job_name === null && !str_starts_with($pooch_job_arg, '-')){
+		$pooch_job_name = $pooch_job_arg;
+	}else{
+		poochJobUsage('unexpected argument "'.$pooch_job_arg.'".');
+	}
+}
+if($pooch_job_name === null){
+	poochJobUsage('no job name given.');
+}
+
+//The app folder: --root if given, else the current folder, else the app this copy
+//of Pooch is installed in (vendor/kevinkaske/pooch/bin/), so cron can run it by its
+//full path from anywhere
+if($pooch_job_root !== null){
+	if(!poochJobIsAppRoot($pooch_job_root)){
+		poochJobUsage('--root must be a Pooch app folder (with lib/autoload.php and vendor/autoload.php).');
+	}
+}else{
+	foreach(array(getcwd(), dirname(__DIR__, 4)) as $pooch_job_folder){
+		if(poochJobIsAppRoot($pooch_job_folder)){
+			$pooch_job_root = $pooch_job_folder;
+			break;
+		}
+	}
+	if($pooch_job_root === null){
+		poochJobUsage('run this from your Pooch app\'s folder, or pass --root.');
+	}
+}
+define('ROOT', rtrim(realpath($pooch_job_root), '/'));
+
+//Look like a request for /jobs/<name>, for code that reads the request
+$_SERVER['REQUEST_URI'] = '/jobs/'.$pooch_job_name;
+$_SERVER['REQUEST_METHOD'] = 'GET';
+//Lets this run skip the job key. Only this script defines it.
+define('POOCH_CLI_JOB', true);
+
+//Load the app the way its public/index.php does. New apps load lib/autoload.php
+//first, then vendor/autoload.php; apps that load vendor/ first (so config.php can
+//use their libraries) keep that order here too.
+$pooch_job_index = is_file(ROOT.'/public/index.php') ? (string)file_get_contents(ROOT.'/public/index.php') : '';
+$pooch_job_vendor_at = strpos($pooch_job_index, 'vendor/autoload.php');
+$pooch_job_lib_at = strpos($pooch_job_index, 'lib/autoload.php');
+$pooch_job_autoloaders = ($pooch_job_vendor_at !== false && ($pooch_job_lib_at === false || $pooch_job_vendor_at < $pooch_job_lib_at))
+	? array(ROOT.'/vendor/autoload.php', ROOT.'/lib/autoload.php')
+	: array(ROOT.'/lib/autoload.php', ROOT.'/vendor/autoload.php');
+foreach($pooch_job_autoloaders as $pooch_job_file){
+	require_once($pooch_job_file);
+}
+
+if(!isSafeRouteName($pooch_job_name) || !is_file(ROOT.'/jobs/'.$pooch_job_name.'.php')){
+	poochJobUsage('no job named "'.$pooch_job_name.'" (looked for jobs/'.$pooch_job_name.'.php).');
+}
+
+try {
+	poochRunJob($pooch_job_name);
+} catch (Throwable $pooch_job_error) {
+	fwrite(STDERR, 'Job "'.$pooch_job_name.'" failed: '.(string)$pooch_job_error."\n");
+	//Also log it, unless the log is this terminal's error output already
+	if((string)ini_get('error_log') !== ''){
+		error_log('Pooch: job "'.$pooch_job_name.'" failed: '.(string)$pooch_job_error);
+	}
+	exit(1);
+}
+exit(0);

@@ -175,8 +175,9 @@ input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inher
 .actions form { margin: 0; }
 .button, button { padding: 8px 16px; border: 0; border-radius: 6px; background: #5b3a8e; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
 button.danger { background: #b3261e; }
-.notice { padding: 12px; border-radius: 6px; background: #e3f4e5; }
-.errors { padding: 12px; border-radius: 6px; background: #fbe4e2; }
+.flash { margin: 16px 0; padding: 12px; border-radius: 6px; }
+.flash-notice { background: #e3f4e5; }
+.flash-error, .errors { padding: 12px; border-radius: 6px; background: #fbe4e2; }
 ```
 
 To add more stylesheets or scripts later, list them in `assets/css.php` and `assets/js.php` (see
@@ -204,9 +205,7 @@ The layout wraps every page: the `<head>`, a header with the app's name, and any
 	</header>
 
 	<main>
-		<?php if(getFlash('notice')){ ?>
-			<p class="notice"><?php echo h(getFlash('notice')); ?></p>
-		<?php } ?>
+		<?php echo flashMessages(); ?>
 
 		<?php renderView(); ?>
 	</main>
@@ -222,9 +221,9 @@ A few things to notice:
 
 - `csrfMetaTag()` puts the visitor's CSRF token in the page, for JavaScript that needs to send it. Forms get their own
   copy from `csrfField()`, as you'll see.
-- `getFlash('notice')` reads a one-time message the controller left before redirecting, such as "Emma was added to the
-  pound." Pooch clears it once the page is shown. It's printed with `h()`, because the message includes the dog's name,
-  which a visitor typed.
+- `flashMessages()` prints any one-time message the controller left before redirecting, such as "Emma was added to the
+  pound." (a `notice`) or "Your session expired. Please try again." (an `error`). Pooch clears them once the page is
+  shown. The text is escaped, because a message can include a dog's name, which a visitor typed.
 - `renderView()` is where the current page's view goes.
 - `getAddress()` returns the app's address (`http://localhost:8000`), so links keep working if the app moves.
 
@@ -378,8 +377,9 @@ class DogsController extends ApplicationController{
 How it works:
 
 - **`$post_only_actions`** lists the actions that change data. Pooch refuses GET requests for them with a 405 error, so a
-  link or image on another site can't delete a dog. Every POST also has to carry a valid CSRF token, or Pooch answers 403.
-  Both checks happen before your action runs.
+  link or image on another site can't delete a dog. Every POST also has to carry a valid CSRF token. If it's missing or
+  wrong (usually because the form sat open until the visitor's session expired), Pooch sends them back to the form with
+  "Your session expired. Please try again." Both checks happen before your action runs.
 - **Reading:** `$this->db` is a [MysqliDb](https://github.com/ThingEngineer/PHP-MySQLi-Database-Class) connection.
   `where()`, `get()` and `getOne()` build the query, and send values separately from the SQL, so form input can't change
   the query (no SQL injection).
@@ -572,6 +572,9 @@ Open http://localhost:8000 and:
 8. Try http://localhost:8000/dogs/show/999. You get a 404.
 9. Try http://localhost:8000/dogs/delete/1 in the address bar. You get a 405 ("This action only accepts POST
    requests"), and Emma is safe.
+10. Open **Add a dog**, then delete the `PHPSESSID` cookie in your browser's developer tools, as if your session had
+    expired. Submit the form: you're sent back to it with a red "Your session expired. Please try again." and nothing is
+    saved.
 
 ## 10. A JSON API for free
 Pooch can answer the same action with JSON. For JSON, it looks for a view named `{action}.json.php` and skips the layout.

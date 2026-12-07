@@ -26,10 +26,12 @@ table, a controller, views, forms with validation, and adding, editing and delet
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
+- [Environment Variables](#environment-variables)
 - [Routing](#routing)
 - [Controllers](#controllers)
 - [Views and Layouts](#views-and-layouts)
 - [Forms and CSRF Protection](#forms-and-csrf-protection)
+- [Sessions](#sessions)
 - [JSON and XML Responses](#json-and-xml-responses)
 - [Assets (CSS, JavaScript and Images)](#assets-css-javascript-and-images)
 - [Scheduled Jobs](#scheduled-jobs)
@@ -138,6 +140,8 @@ pound/
 │       ├── js/scripts.js
 │       └── img/               # Application images
 ├── .htaccess                  # Fallback that sends every request into public/
+├── .env.example               # Settings to keep out of config.php (copy to .env)
+├── .gitignore                 # Keeps .env, vendor/ and built assets out of git
 ├── router.php                 # Router for PHP's built in web server
 ├── phinx.yml                  # Database connection details for migrations
 ├── composer.json
@@ -231,18 +235,52 @@ All application configuration lives in `config/config.php` in the global `$confi
 | `$config['controller_indent_directory']` | The subdirectory name used when `controller_indent` is `true`. |
 | `$config['root_controller']` / `$config['root_action']` | The controller and action called for `/`. Defaults to `welcome` / `index`. |
 | `$config['404_page']` | Path (relative to the app root) of the page shown when a controller or action can't be found. |
+| `$config['500_page']` | Path (relative to the app root) of the page shown outside development when the app hits an error it didn't catch (see [Error Pages](#error-pages)). Pooch's own page is used when it's unset. |
 | `$config['job_key']` | Secret key required to run [scheduled jobs](#scheduled-jobs) in every environment. The installer sets a random one; jobs refuse to run while it is empty or still the old placeholder. |
 | `$config['password_options']` | Options you can pass to PHP's `password_hash()`. New apps use `['cost' => 12]`; don't go lower. |
-| `$config['security_headers']` | Pooch sends headers that stop other sites showing your pages in a frame (clickjacking), stop browsers guessing content types, limit the `Referer` sent to other sites, and remove the `X-Powered-By` header that names your PHP version. Set to `false` to turn them off, for example if your app must be embedded in another site. You can also replace any one of them with your own `header()` call. |
+| `$config['security_headers']` | Pooch sends headers that stop other sites showing your pages in a frame (clickjacking), stop browsers guessing content types, limit the `Referer` sent to other sites, and remove the `X-Powered-By` header that names your PHP version. Set to `false` to turn them off, for example if your app must be embedded in another site. Set it to an array of header name => value to change, add or (with `null`) leave out headers; see [Security Headers](#security-headers). |
 | `$config['csrf_protection']` | When `true`, POST, PUT, PATCH and DELETE requests need a valid CSRF token (see [Forms and CSRF Protection](#forms-and-csrf-protection)). On in new apps; off when the setting is missing. |
+| `$config['csrf_failure']` | What happens when that token is missing or wrong: `'403'` (the default) answers 403 Forbidden; `'redirect'` sends the visitor back to the form with a flash message. New apps use `'redirect'`. |
+| `$config['csrf_failure_message']` | The flash message for `'redirect'`. Defaults to "Your session expired. Please try again." |
+| `$config['sessions']` | When `true`, Pooch starts a session for every request to a controller, before the controller is built (see [Sessions](#sessions)). On in new apps; off when the setting is missing. |
+| `$config['sessionless_paths']` | Paths that never get a session cookie, such as `array('/webhooks')`. Each one covers the path and everything under it. |
+| `$config['session_name']` | The session cookie's name. Gets the `__Host-` prefix on HTTPS. Unset keeps PHP's default (`PHPSESSID`). Changing it signs everyone out once. |
 | `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details, set separately for production and development. Production should use a dedicated MySQL user, never `root` (see [Deploying a Pooch App](DEPLOYMENT.md#database)). |
 | `$config['db_port']`, `db_socket` | Optional. A port other than 3306, or a Unix socket path, for the MySQL connection. |
+| `$config['db_strict_errors']` | Optional. When `true`, every MySQL error throws an exception. PHP 8.1 and later already do this unless something turned it off. |
+| `$config['db_timezone']` | Optional. The time zone MySQL uses for this app's connection, such as `'+00:00'` for UTC, set as soon as Pooch connects. `NOW()` and `TIMESTAMP` columns then use it. |
 | `$config['db_charset']` | Optional. The connection's character set. Defaults to `utf8mb4`, which stores every Unicode character including emoji. MySQL's older `utf8` can't, and saving such text with it fails with an error. |
 
 The config file also sets the timezone, locale and PHP error reporting. You are free to add your own application specific
 options under the "Custom Application Specific Options" section; `$config` is available in every controller (`$this->config`) and view.
 
 If you need to load libraries that aren't managed by composer, include them from `lib/autoload.php`.
+
+### Security Headers
+To send a stricter set, give `$config['security_headers']` an array. It's merged over Pooch's defaults: a value replaces the
+header with that name, a new name adds a header, and `null` leaves that header out.
+```php
+$config['security_headers'] = array(
+  'X-Frame-Options' => 'DENY',
+  'Content-Security-Policy' => "default-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+  'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
+  'Referrer-Policy' => null,
+);
+```
+
+## Environment Variables
+Passwords and API keys are safer in environment variables than in `config/config.php`, where they end up in source control.
+Read them in `config/config.php` with `env()`:
+```php
+$config['db_password'] = env('DB_PASSWORD', '');      //'' when it isn't set
+$config['stripe_key'] = envRequired('STRIPE_KEY');    //stops with an error when it isn't set
+```
+
+New apps also read a `.env` file in the app folder, if there is one, with lines like `DB_PASSWORD="a-long-password"` (see
+`.env.example`). Real environment variables take priority over it. New apps' `.gitignore` keeps `.env` out of git.
+
+To use `env()` in an older app's `config/config.php`, load `vendor/autoload.php` before `lib/autoload.php` in
+`public/index.php`, and add `loadEnvFile(ROOT.'/.env');` at the top of `lib/autoload.php` if you want a `.env` file.
 
 ## Routing
 ### Conventional Routes
@@ -279,8 +317,20 @@ $config['routes'] = array(
 ?>
 ```
 
-Custom routes are matched exactly against the URL path (trailing slashes are ignored). When `controller_indent` is set, the indent
-directory is automatically prepended, so you don't need to include it in your routes.
+A `:id` in the path matches one part of the URL and becomes `$this->id`, just as the ID does in `/controller/action/id`:
+```php
+<?php
+$config['routes'] = array(
+  array('/products/new', 'products', 'new'),
+  array('/products/:id', 'products', 'show'),   // /products/stanley-cup → show(), $this->id = 'stanley-cup'
+  array('/orders/:id',   'orders',   'show')
+);
+?>
+```
+
+Routes are checked in order and the first match wins, so list fixed paths like `/products/new` before `/products/:id`. Trailing
+slashes are ignored, and the query string is available as usual. When `controller_indent` is set, the indent directory is
+automatically prepended, so you don't need to include it in your routes.
 
 ### Query Strings
 Query string values are parsed into the `$query_string` array (available as `$this->query_string` in controllers and `$query_string` in
@@ -318,6 +368,8 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->response_type` | `'html'`, `'json'` or `'xml'` (see [JSON and XML Responses](#json-and-xml-responses)). |
 | `$this->redirect($url, $allow_external = false)` | Sends a redirect and stops execution. Flash messages are kept for the next request. See [Redirects](#redirects). |
 | `$this->halt($status, $message)` | Sends a status code and message and stops without rendering the view. |
+| `$this->json($data, $status = 200)` | Sends `$data` as JSON, with `Cache-Control: no-store`, and stops without rendering the view. Handy for API actions that don't need a `.json.php` view. |
+| `$this->transaction($work)` | Runs the function `$work` inside a database transaction: committed if it returns, rolled back if it throws (and the exception is passed on). Returns what `$work` returns. |
 | `$this->notFound()` | Responds with a 404 and stops without rendering the view. HTML requests get your [error page](#error-pages); JSON and XML requests get a short error in that format. Use it when the record a URL asks for doesn't exist. |
 | `$this->csrf_exempt_actions` | Actions in this controller that skip the CSRF check (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->post_only_actions` | Actions that change data. They answer only POST, PUT, PATCH or DELETE requests, with a 405 for GET (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
@@ -359,6 +411,22 @@ Do that only for addresses you chose yourself, never for one taken from the requ
 $this->redirect('https://checkout.stripe.com/...', true);
 ```
 A refused redirect goes to your app's home page instead, and a message explaining why is written to the error log.
+
+After a POST (or PUT, PATCH or DELETE), the redirect is a 303, so the browser loads the next page with a GET instead of
+sending the form again. Redirects from GET requests are 302s.
+
+### Transactions
+```php
+$order_id = $this->transaction(function($db){
+  $db->insert('orders', array('customer_id' => 5));
+  $order_id = $db->getInsertId();
+  $db->insert('order_items', array('order_id' => $order_id, 'product_id' => 9));
+  return $order_id;
+});
+```
+If anything inside throws, neither insert is kept.
+
+Apps written before Pooch 1.5 that already have their own `json()` or `transaction()` method keep using theirs.
 
 ## Views and Layouts
 Once the correct action/function has been called everything will be displayed using first the layout and then the view.
@@ -405,6 +473,7 @@ letters, numbers, `_`, `-` and `.`, but can't start with `.`. Anything else (suc
 | `h($value)` | Escapes a value for safe output in HTML text and attributes. |
 | `csrfField()` | Hidden form field with the CSRF token. Put it in every form that posts to your app. |
 | `csrfMetaTag()` | `<meta name="csrf-token">` tag for your layout, so JavaScript can read the token. |
+| `flashMessages()` | The `notice` and `error` [flash messages](https://github.com/kevinkaske/flash), escaped, as `<div class="flash flash-notice">` and `<div class="flash flash-error">`. Put it in your layout; new apps already have it. |
 | `renderView()` | Renders the current action's view (call this from your layout). |
 | `includePartial($path)` | Includes `views/{$path}.php`. |
 | `getAddress()` | Returns the application's base address, including the controller indent directory if one is set. Use it to build links: `<a href="<?php echo getAddress(); ?>/dogs">`. |
@@ -416,7 +485,7 @@ letters, numbers, `_`, `-` and `.`, but can't start with `.`. Anything else (suc
 ## Forms and CSRF Protection
 Cross-site request forgery (CSRF) is when another website makes a visitor's browser send a request to your app, for example a
 hidden form that deletes their account. With `$config['csrf_protection']` set to `true` (the default in new apps), every POST,
-PUT, PATCH and DELETE request must include a secret token tied to the visitor's session, or Pooch responds with a 403.
+PUT, PATCH and DELETE request must include a secret token tied to the visitor's session.
 
 Add the token to every form:
 ```php
@@ -437,11 +506,20 @@ fetch('/dogs/create', {
 });
 ```
 
-The token is stored in the PHP session. If your app doesn't start a session in its `ApplicationController` constructor, Pooch
-starts one before each action runs, with an `HttpOnly`, `SameSite=Lax` cookie (also `Secure` over HTTPS or when
-`$config['address']` starts with `https://`). That session also makes [flash messages](https://github.com/kevinkaske/flash)
-work. With CSRF protection off, start the session yourself (`session_start()` in `ApplicationController`) before using flash
-messages.
+When a request's token is missing or wrong, Pooch stops it before the action runs. What the visitor sees depends on
+`$config['csrf_failure']`:
+
+- `'403'`, the default: a 403 Forbidden error.
+- `'redirect'`, used by new apps: the visitor goes back to the page they came from (a 303), with the flash error "Your session
+  expired. Please try again." (set your own with `$config['csrf_failure_message']`). The usual cause is a form left open until
+  the session expired, and this lets the visitor simply submit it again. Only the path of the `Referer` header is used,
+  never its host, and anything unusual sends the visitor to `/` instead. JSON, XML and JavaScript requests (those sending
+  `X-CSRF-Token` or `X-Requested-With`) still get a 403, so your code sees the error.
+
+New apps show flash messages with `<?php echo flashMessages(); ?>` in the layout.
+
+The token is stored in the PHP session (see [Sessions](#sessions)). If no session has started yet, Pooch starts one before the
+action runs.
 
 Actions called by other services, such as a payment webhook, can't send a token. List them in the controller and check those
 requests another way (for example, by verifying the webhook's signature):
@@ -463,6 +541,30 @@ class DogsController extends ApplicationController{
 ```
 A GET request to one of those actions gets a 405 response, and the action never runs.
 
+## Sessions
+Pooch starts PHP sessions with a safe cookie: `HttpOnly` (JavaScript can't read it), `SameSite=Lax` (other sites' forms don't
+send it), and `Secure` over HTTPS or when `$config['address']` starts with `https://`. It only accepts a session ID from that
+cookie, never from the URL, and refuses IDs the server didn't create.
+
+By default Pooch starts a session only when it needs one: for CSRF protection, or when a view prints `csrfField()`. With
+`$config['sessions'] = true` (the default in new apps), it starts one for every request to a controller, before the controller
+is built, so `ApplicationController`'s constructor and sign-in libraries can use `$_SESSION`. If your app starts its own session
+first, Pooch uses that one.
+
+Some requests should never get a session cookie, such as webhooks that payment services call. List their paths:
+```php
+$config['sessionless_paths'] = array('/webhooks');
+```
+Each path covers itself and everything under it (`/webhooks/stripe`, but not `/webhooks-admin`). With `sessions` on, jobs
+never get a session either.
+
+To name the session cookie yourself, set `$config['session_name']`. On HTTPS, Pooch adds the `__Host-` prefix, which makes
+browsers accept the cookie only from your exact host, over HTTPS, for the whole site, so a neighboring subdomain can't set
+it. Changing the name signs everyone out once.
+
+After a visitor's privileges change (they sign in, sign out, or confirm a second factor), call `regenerateSession()`. It
+gives them a new session ID and keeps their session's data, so a session ID someone learned before stops working.
+
 ## JSON and XML Responses
 Pooch can respond with HTML, JSON or XML from the same action. The response type is chosen from (in order):
 
@@ -480,6 +582,9 @@ echo json_encode($view_data['dogs']);
 ```
 
 This makes it easy to build an API alongside your HTML pages without writing a second set of controllers.
+
+For an action that only ever answers with JSON, skip the view and call `$this->json($data)` (see
+[Controllers](#whats-available-in-a-controller)).
 
 ## Assets (CSS, JavaScript and Images)
 List your stylesheets and scripts (without extensions) in `assets/css.php` and `assets/js.php`. The files themselves live in
@@ -538,22 +643,42 @@ class SendRemindersJob extends ApplicationController{
 ?>
 ```
 
-Jobs are run by requesting `/jobs/{job_name}` with your `$config['job_key']`, in every environment. Send it in the `X-Job-Key`
-header so it stays out of server logs:
+### Running jobs from cron
+Run a job from the app folder with the command that comes with Pooch:
+```shell
+vendor/bin/pooch-job send_reminders
+```
+
+It runs the job exactly as a web request would, without needing the job key, since anyone who can run commands on the server
+is trusted. It exits with 0 when the job finishes, and with 1 if the job throws an exception, which it prints (and logs, if PHP
+logs to a file). Run it from another folder with `--root=/path/to/app`.
 
 ```shell
 # crontab: run every night at 2am
+0 2 * * * cd /var/www/pound && vendor/bin/pooch-job send_reminders >> /var/log/pound-jobs.log 2>&1
+```
+
+### Running jobs over HTTP
+If your host can't run commands from cron, request `/jobs/{job_name}` with your `$config['job_key']` instead. Send the key in the
+`X-Job-Key` header so it stays out of server logs:
+
+```shell
 0 2 * * * curl -s -H "X-Job-Key: YOUR_JOB_KEY" "https://www.example.com/jobs/send_reminders" > /dev/null
 ```
 
 A `key` query parameter (`/jobs/send_reminders?key=YOUR_JOB_KEY`) still works, but it ends up in access logs. Pooch checks the
-key before loading the job file and responds with a 403 if it's wrong. Jobs refuse to run while `$config['job_key']` is empty or
-still the old placeholder.
+key before loading the job file and responds with a 403 if it's wrong. Jobs refuse to run over HTTP while `$config['job_key']`
+is empty or still the old placeholder.
 
 ## Error Pages
 When a controller or action can't be found, Pooch responds with a 404 status and the page set in `$config['404_page']`. Call
 `$this->notFound()` in an action to send the same response, for example when there's no record with the ID in the URL. A default
 page ships with the framework; point the config option at your own file to customize it.
+
+Outside development, an error your code doesn't catch is written to the error log, and the visitor gets a 500 status with the
+page set in `$config['500_page']` (Pooch's own when it's unset). Anything the page had printed before the error is thrown away.
+JSON and XML requests get `{"error":"Server error"}` or its XML equivalent instead. In development, PHP's own error output is
+shown as before.
 
 ## Debugging
 When using PHP's built in server, `$this->sendMessageToConsole($anything)` will `var_dump` a value into the terminal running the server

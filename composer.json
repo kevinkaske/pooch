@@ -10,19 +10,22 @@
 	],
 	"require": {
 		"php": ">=8.3",
-		"kevinkaske/flash": "^1.0",
+		"kevinkaske/flash": "^1.1",
 		"robmorgan/phinx": "^0.16",
 		"thingengineer/mysqli-database-class": "dev-master",
 		"symfony/yaml": "^6.4 || ^7.0 || ^8.0"
 	},
 	"bin": [
-		"bin/pooch-build"
+		"bin/pooch-build",
+		"bin/pooch-job"
 	],
 	"autoload": {
 		"files": [
 			"libs/assets.php",
 			"libs/csrf.php",
 			"libs/Controller.php",
+			"libs/db.php",
+			"libs/env.php",
 			"libs/query_string.php",
 			"libs/router.php",
 			"libs/view.php"

@@ -21,6 +21,7 @@ Then make the changes for each release you're moving past. Everything below is o
 | 1.3.0 | Nothing required. `$this->notFound()` is new: use it in an action when a record doesn't exist (see [Controllers](README.md#controllers)). |
 | 1.4.0 | If your deploy runs its own script to combine CSS and JavaScript, you can replace it with `vendor/bin/pooch-build` (see [DEPLOYMENT.md](DEPLOYMENT.md#every-deploy)). |
 | 1.4.1 | Add `<meta charset="utf-8">` and `<meta name="viewport" content="width=device-width, initial-scale=1">` to the `<head>` of your layout, if it doesn't have them. Without them, characters like é can show up garbled, and pages look tiny on phones. |
+| 1.5.0 | Nothing required: every new feature is off until you turn it on. Optional, from the new starter app: `$config['sessions'] = true` and `$config['sessionless_paths']` (see [Sessions](README.md#sessions)), `$config['csrf_failure'] = 'redirect'` with `<?php echo flashMessages(); ?>` in your layout (see [Forms and CSRF Protection](README.md#forms-and-csrf-protection)), and running cron jobs with `vendor/bin/pooch-job` instead of `curl` (see [Scheduled Jobs](README.md#scheduled-jobs)). To read secrets with `env()` in `config/config.php`, see [Environment Variables](README.md#environment-variables). Small changes you might notice: a redirect after a form post is now a 303 instead of a 302 (browsers treat both the same); outside development, an uncaught error now shows a 500 page instead of a blank one; the view is now rendered before `routeRequest()` returns, rather than when the script ends; and if two routes in `$config['routes']` match the same URL, the first one now wins instead of the last. |
 
 ## Moving an app from before 1.0
 Applications created before the `public/` folder existed serve their whole folder, including `phinx.yml` and `vendor/`.
@@ -51,4 +52,4 @@ To move one over:
     with `utf8mb4`, but tables created as `utf8` still can't store emoji. Convert each one with
     `ALTER TABLE dogs CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;` (back up first).
 13. Make the changes for 1.1.0 and later in the table [above](#updating-to-a-newer-1x-release) that these steps don't
-    already cover: the layout tags from 1.4.1.
+    already cover: the layout tags from 1.4.1, and the optional settings from 1.5.0.

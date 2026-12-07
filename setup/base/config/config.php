@@ -47,6 +47,9 @@ if($config['env'] == 'dev'){
 // Error Pages (Prod only)
 //---------------------------------------------
 $config['404_page'] = '/vendor/kevinkaske/pooch/pages/404.php';
+//Shown outside development when the app hits an error it didn't catch.
+//The error itself is logged.
+$config['500_page'] = '/vendor/kevinkaske/pooch/pages/500.php';
 
 //---------------------------------------------
 // Root
@@ -67,6 +70,25 @@ $config['password_options'] = ['cost' => 12];
 // csrfField() (in forms) or an X-CSRF-Token header (from JavaScript).
 //---------------------------------------------
 $config['csrf_protection'] = true;
+//When a form's token is missing or wrong (usually because the visitor left
+//the form open until their session expired), send them back to the form
+//with this message instead of showing a 403 error page. JSON and XML
+//requests still get a 403.
+$config['csrf_failure'] = 'redirect';
+$config['csrf_failure_message'] = 'Your session expired. Please try again.';
+
+//---------------------------------------------
+// Sessions
+// Start a session for every page, before your controllers run, so
+// ApplicationController and sign-in libraries can use $_SESSION.
+// Jobs and the paths in sessionless_paths (for example '/webhooks' for
+// services that call your app) never get a session cookie.
+// Set session_name to name the cookie yourself. On HTTPS it gets the
+// __Host- prefix. Changing it later signs everyone out once.
+//---------------------------------------------
+$config['sessions'] = true;
+$config['sessionless_paths'] = array();
+//$config['session_name'] = 'app_session';
 
 //---------------------------------------------
 // Production
@@ -105,12 +127,15 @@ if($config['env'] == 'dev'){
 // production, create a MySQL user just for this app, with a strong
 // password and access to only this app's database. Never use root.
 // Keep phinx.yml in step with these settings.
+// In production, set these as environment variables on the server (or in
+// a .env file there, never committed) so the password stays out of this
+// file and source control.
 //---------------------------------------------
 if($config['env'] == 'prod'){
-	$config['db_host'] = 'localhost';
-	$config['db_username'] = 'your_db_user';
-	$config['db_password'] = 'your_db_password';
-	$config['db_database'] = 'database_name';
+	$config['db_host'] = env('DB_HOST', 'localhost');
+	$config['db_username'] = env('DB_USERNAME', 'your_db_user');
+	$config['db_password'] = env('DB_PASSWORD', 'your_db_password');
+	$config['db_database'] = env('DB_DATABASE', 'database_name');
 }else{
 	$config['db_host'] = 'localhost';
 	$config['db_username'] = 'root';

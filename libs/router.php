@@ -94,28 +94,49 @@ function getControllerIndentDirectoryPath() {
 	return trim(str_replace('\\', '/', $indentDirectory), '/');
 }
 
+//Matches the request against $config['routes'], where each route is
+//array(path, controller, action). A ":id" part of the path matches one part of the
+//URL and becomes $id, the same value an action gets from /controller/action/id.
+//URLs are split on "/" after decoding, so $id can never contain a "/". The first
+//matching route wins.
 function catchCustomRoute(){
-	global $config, $controller, $action;
-	$return = false;
-	if(isset($config['routes'])){
-		$indentDirectory = getControllerIndentDirectoryPath();
-		$requestedRoutePath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-		$requestedRoute = normalizeRoutePath(rawurldecode((string)$requestedRoutePath));
+	global $config, $controller, $action, $id;
+	if(!isset($config['routes']) || !is_array($config['routes'])){
+		return false;
+	}
 
-		foreach($config['routes'] as $routeArray) {
-			$customRoute = normalizeRoutePath((string)$routeArray[0]);
-			if ($indentDirectory !== '') {
-				$customRoute = normalizeRoutePath('/' . $indentDirectory . $customRoute);
-			}
+	$indentDirectory = getControllerIndentDirectoryPath();
+	$requestedRoutePath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+	$requestedParts = explode('/', normalizeRoutePath(rawurldecode((string)$requestedRoutePath)));
 
-	  	if($requestedRoute === $customRoute){
-				$controller = $routeArray[1];
-				$action = $routeArray[2];
-				$return = true;
+	foreach($config['routes'] as $routeArray) {
+		$customRoute = normalizeRoutePath((string)$routeArray[0]);
+		if ($indentDirectory !== '') {
+			$customRoute = normalizeRoutePath('/' . $indentDirectory . $customRoute);
+		}
+
+		$routeParts = explode('/', $customRoute);
+		if(count($routeParts) !== count($requestedParts)){
+			continue;
+		}
+
+		$matchedId = null;
+		foreach($routeParts as $i => $part){
+			if($part === ':id' && $requestedParts[$i] !== ''){
+				$matchedId = $requestedParts[$i];
+			}elseif($part !== $requestedParts[$i]){
+				continue 2;
 			}
 		}
+
+		$controller = $routeArray[1];
+		$action = $routeArray[2];
+		if($matchedId !== null){
+			$id = $matchedId;
+		}
+		return true;
 	}
-	return $return;
+	return false;
 }
 
 //The placeholder key that shipped in older config files. Jobs never run with it.
@@ -145,8 +166,20 @@ function jobKeyIsValid(){
 	return is_string($given) && hash_equals($expected, $given);
 }
 
+//True only inside vendor/bin/pooch-job, which defines POOCH_CLI_JOB before running
+//a job. A web request can't define a constant or change PHP_SAPI, so jobs requested
+//over HTTP always need the key.
+function poochJobRunFromCommandLine(){
+	return PHP_SAPI === 'cli' && defined('POOCH_CLI_JOB') && POOCH_CLI_JOB === true;
+}
+
 function requireValidJobKey(){
 	global $config;
+
+	//Whoever can run commands on the server doesn't need the key
+	if(poochJobRunFromCommandLine()){
+		return;
+	}
 
 	if(!jobKeyIsValid()){
 		http_response_code(403);
@@ -207,9 +240,59 @@ function hideErrorsOutsideDev(){
 
 //Headers that make browsers refuse to show the app inside another site's frame
 //(clickjacking), stop them guessing content types, and limit what the Referer
-//header reveals to other sites, and remove the X-Powered-By header that names the
-//PHP version. Turn off with $config['security_headers'] = false.
-//An app can still replace any of them by calling header() with the same name.
+//header reveals to other sites.
+//
+//$config['security_headers'] can be:
+//  - unset or true: send these defaults
+//  - false: send none of them
+//  - an array of header name => value, merged over the defaults. A null value
+//    leaves that header out.
+function poochSecurityHeaders(){
+	global $config;
+
+	$headers = array(
+		'X-Frame-Options' => 'SAMEORIGIN',
+		'Content-Security-Policy' => "frame-ancestors 'self'",
+		'X-Content-Type-Options' => 'nosniff',
+		'Referrer-Policy' => 'strict-origin-when-cross-origin',
+	);
+
+	$setting = isset($config['security_headers']) ? $config['security_headers'] : true;
+	if($setting === false){
+		return array();
+	}
+	if(!is_array($setting)){
+		return $headers;
+	}
+
+	foreach($setting as $name => $value){
+		if(!is_string($name) || preg_match('/^[A-Za-z0-9-]+$/', $name) !== 1){
+			error_log('Pooch: ignored $config[\'security_headers\'] entry with an invalid header name.');
+			continue;
+		}
+		//Header names aren't case-sensitive, so "x-frame-options" replaces the default too
+		foreach(array_keys($headers) as $existing){
+			if(strcasecmp($existing, $name) === 0){
+				unset($headers[$existing]);
+			}
+		}
+		if($value === null){
+			continue;
+		}
+		//A line break in a value could add headers of its own
+		if(!is_string($value) || preg_match('/[\r\n\x00]/', $value) === 1){
+			error_log('Pooch: ignored $config[\'security_headers\'][\''.$name.'\']: the value must be a single line of text.');
+			continue;
+		}
+		$headers[$name] = $value;
+	}
+
+	return $headers;
+}
+
+//Also removes the X-Powered-By header that names the PHP version. Turned off with
+//$config['security_headers'] = false. Sent before the controller runs, so an app can
+//still replace any of them by calling header() with the same name.
 function sendSecurityHeaders(){
 	global $config;
 
@@ -223,15 +306,147 @@ function sendSecurityHeaders(){
 	//Don't tell visitors which PHP version is running
 	header_remove('X-Powered-By');
 
-	header('X-Frame-Options: SAMEORIGIN');
-	header("Content-Security-Policy: frame-ancestors 'self'");
-	header('X-Content-Type-Options: nosniff');
-	header('Referrer-Policy: strict-origin-when-cross-origin');
+	foreach(poochSecurityHeaders() as $name => $value){
+		header($name.': '.$value);
+	}
+}
+
+//Outside development, an exception nothing caught is logged and the visitor gets
+//the page set in $config['500_page'] (Pooch's own if that's unset), or a short
+//error for JSON and XML requests. Development keeps PHP's own error output.
+function poochInstallErrorPage(){
+	global $config;
+
+	if(isset($config['env']) && $config['env'] === 'dev'){
+		return;
+	}
+	set_exception_handler('poochHandleUncaughtException');
+}
+
+function poochHandleUncaughtException($exception){
+	global $config, $response_type;
+
+	error_log('Pooch: uncaught '.(string)$exception);
+
+	//Don't render the action's view after the error page
+	poochRenderingStopped(true);
+
+	//Throw away whatever the page had printed so far
+	while(ob_get_level() > 0){
+		ob_end_clean();
+	}
+
+	$type = $response_type;
+	if(!in_array($type, array('html', 'json', 'xml'), true)){
+		try {
+			$type = getResponseType();
+		} catch (Throwable $e) {
+			$type = 'html';
+		}
+	}
+
+	if(!headers_sent()){
+		http_response_code(500);
+		if($type == 'json'){
+			header('Content-Type: application/json');
+		}elseif($type == 'xml'){
+			header('Content-Type: text/xml');
+		}else{
+			header('Content-Type: text/html; charset=UTF-8');
+		}
+	}
+
+	if($type == 'json'){
+		echo json_encode(array('error' => 'Server error'));
+	}elseif($type == 'xml'){
+		echo '<?xml version="1.0" encoding="UTF-8"?><error>Server error</error>';
+	}else{
+		$page = isset($config['500_page']) && is_string($config['500_page']) ? ROOT.$config['500_page'] : '';
+		if($page === ROOT || !is_file($page)){
+			$page = dirname(__DIR__).'/pages/500.php';
+		}
+		include($page);
+	}
+}
+
+//Loads jobs/{name}.php and runs its {Name}Job class's index(). Used for /jobs/{name}
+//requests and by vendor/bin/pooch-job, so both run jobs the same way.
+function poochRunJob($name){
+	global $application;
+
+	require_once(ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.'application_controller.php');
+
+	$job_file = ROOT.DIRECTORY_SEPARATOR.'jobs'.DIRECTORY_SEPARATOR.$name.'.php';
+	if(!isSafeRouteName($name) || !file_exists($job_file)){
+		poochJobNotFound($name);
+	}
+	require_once($job_file);
+	$job_class_name = str_replace(" ", "", ucwords(str_replace("_", " ", $name))).'Job';
+	if(!class_exists($job_class_name, false) || !method_exists($job_class_name, 'index')){
+		poochJobNotFound($name);
+	}
+
+	$application = new $job_class_name('jobs', 'index', '');
+	//A job run from cron has no page to show, so don't print the layout
+	if(poochJobRunFromCommandLine()){
+		$application->layout = 'none';
+	}
+	$application->index();
+}
+
+function poochJobNotFound($name){
+	if(poochJobRunFromCommandLine()){
+		throw new RuntimeException('No job named "'.$name.'": jobs/'.$name.'.php must define a class with an index() function.');
+	}
+	renderNotFound();
+}
+
+//What to do when a form arrives without a valid CSRF token, set by $config['csrf_failure']:
+//  - '403' (the default): answer 403 Forbidden
+//  - 'redirect': flash $config['csrf_failure_message'] as an error and send the visitor
+//    back to the page they came from, so a form left open until the session expired
+//    doesn't end on an error page. JSON, XML and JavaScript requests still get a 403.
+function poochCsrfFailure($application){
+	global $config;
+
+	$mode = isset($config['csrf_failure']) ? (string)$config['csrf_failure'] : '403';
+	$from_javascript = isset($_SERVER['HTTP_X_CSRF_TOKEN']) || isset($_SERVER['HTTP_X_REQUESTED_WITH']);
+
+	if($mode === 'redirect' && $application->response_type === 'html' && !$from_javascript){
+		$message = isset($config['csrf_failure_message']) && is_string($config['csrf_failure_message']) && $config['csrf_failure_message'] !== ''
+			? $config['csrf_failure_message']
+			: 'Your session expired. Please try again.';
+		flash('error', $message);
+		http_response_code(303);
+		$application->redirect(poochSafeRefererPath());
+	}
+
+	$application->halt(403, 'Error: Invalid or missing CSRF token');
+}
+
+//The path of the page the visitor came from, if it's a plain path on this site, or "/".
+//Only the path is used: the Referer's host is never trusted.
+function poochSafeRefererPath(){
+	$referer = isset($_SERVER['HTTP_REFERER']) && is_string($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
+	$path = $referer !== '' ? parse_url($referer, PHP_URL_PATH) : null;
+	return poochIsSafeLocalPath($path) ? $path : '/';
+}
+
+//A path that can only mean a page on this site: one leading "/", and no "//", "\" or
+//control characters that browsers could read as another host
+function poochIsSafeLocalPath($path){
+	return is_string($path)
+		&& $path !== ''
+		&& $path[0] === '/'
+		&& !str_starts_with($path, '//')
+		&& !str_contains($path, '\\')
+		&& preg_match('/[\x00-\x1F\x7F]/', $path) !== 1;
 }
 
 function routeRequest(){
 	global $config, $application, $controller, $action, $id, $query_string;
 	hideErrorsOutsideDev();
+	poochInstallErrorPage();
 	sendSecurityHeaders();
 
 	$uri = normalizeRoutePath(rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)));
@@ -282,25 +497,13 @@ function routeRequest(){
 		$action     = $config['root_action'];
 	}
 
-	require(ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.'application_controller.php');
+	require_once(ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.'application_controller.php');
 
 	//special purpose routing (jobs)
 	if($controller == 'jobs'){
 		//Check the key before loading any job code
 		requireValidJobKey();
-
-		$job_file = ROOT.DIRECTORY_SEPARATOR.'jobs'.DIRECTORY_SEPARATOR.$action.'.php';
-		if(!isSafeRouteName($action) || !file_exists($job_file)){
-			renderNotFound();
-		}
-		require($job_file);
-		$controller_class_name = str_replace(" ", "", ucwords(str_replace("_", " ", $action))).'Job';
-		if(!class_exists($controller_class_name, false) || !method_exists($controller_class_name, 'index')){
-			renderNotFound();
-		}
-
-		$application = new $controller_class_name($controller, 'index', '');
-		$application->index();
+		poochRunJob($action);
 	//else fall back to regular route
 	}else{
 		$controller_file = ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.$controller.'_controller.php';
@@ -314,6 +517,12 @@ function routeRequest(){
 		if(class_exists($controller_class_name, false)
 			&& is_subclass_of($controller_class_name, 'Controller')
 			&& isRoutableAction($controller_class_name, $action)){
+			//With $config['sessions'] on, start the session before the controller is built,
+			//so its constructor (and sign-in libraries) can use $_SESSION
+			if(poochSessionsEnabled()){
+				startPoochSession();
+			}
+
 			$application = new $controller_class_name($controller, $action, $id);
 
 			//After the constructor, so a session the app starts there is used. Otherwise
@@ -331,10 +540,14 @@ function routeRequest(){
 				&& requestNeedsCsrfCheck()
 				&& !in_array($action, (array)$application->csrf_exempt_actions, true)
 				&& !csrfTokenIsValid()){
-				$application->halt(403, 'Error: Invalid or missing CSRF token');
+				poochCsrfFailure($application);
 			}
 
 			$application->$action();
+
+			//Render now, while public/index.php is still buffering the output, so an
+			//error in the view can still be answered with a clean 500 page
+			$application->poochRender();
 		}else{
 			renderNotFound();
 		}

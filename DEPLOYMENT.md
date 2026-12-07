@@ -10,6 +10,7 @@ in the README.
 - [HTTPS](#https)
 - [Database](#database)
 - [Production settings](#production-settings)
+- [Keeping secrets out of your code](#keeping-secrets-out-of-your-code)
 - [Every deploy](#every-deploy)
 - [Scheduled jobs](#scheduled-jobs)
 - [Checklist](#checklist)
@@ -94,8 +95,37 @@ Put the same database details under `production` in `phinx.yml`.
 With `env` set to `prod`, Pooch logs errors instead of showing them to visitors, and loads one combined CSS file and one
 JavaScript file (see [Every deploy](#every-deploy)).
 
-These two files hold your production password. Don't commit it to source control, and make sure your deploy doesn't
-overwrite the server's copies. For example, leave them out of what you copy to the server.
+Keep the production password itself out of these files, as the next section shows.
+
+## Keeping secrets out of your code
+`config/config.php` and `phinx.yml` are part of your code, so anything written in them ends up in source control. Put
+passwords and API keys in environment variables on the server instead.
+
+New apps already read the production database settings that way: `config/config.php` uses `env('DB_HOST')`,
+`env('DB_USERNAME')`, `env('DB_PASSWORD')` and `env('DB_DATABASE')`. Set them in your web server's or PHP-FPM's environment,
+or in a `.env` file in the app folder on the server:
+```shell
+DB_USERNAME=pound_app
+DB_PASSWORD="a-long-random-password"
+DB_DATABASE=pound
+```
+Keep `.env` out of git (new apps' `.gitignore` already does) and readable only by the user PHP runs as, for example with
+`chmod 600 .env`. Real environment variables take priority over the file. For a setting the app can't run without, use
+`envRequired('NAME')`, which stops with an error when it's missing instead of running with a wrong value. See
+[Environment Variables](README.md#environment-variables) in the README.
+
+`phinx.yml` doesn't read `.env`, but it replaces `%%PHINX_...%%` with environment variables whose names start with `PHINX_`:
+```yaml
+    production:
+        adapter: mysql
+        host: localhost
+        name: pound
+        user: '%%PHINX_DBUSER%%'
+        pass: '%%PHINX_DBPASS%%'
+```
+```shell
+PHINX_DBUSER=pound_app PHINX_DBPASS='a-long-random-password' vendor/bin/phinx migrate -e production
+```
 
 ## Every deploy
 Run these from the app folder on the server, each time you copy new code to it:
@@ -114,10 +144,16 @@ vendor/bin/pooch-build
    `deploy_id.php`. See [Assets](README.md#assets-css-javascript-and-images) in the README for details.
 
 ## Scheduled jobs
-If your app has [jobs](README.md#scheduled-jobs), add them to the server's crontab. Send the job key in a header, so it
-stays out of access logs:
+If your app has [jobs](README.md#scheduled-jobs), add them to the crontab of the user the app runs as, with
+`vendor/bin/pooch-job`. It needs no job key, and cron can email or log anything a failing job prints:
 ```shell
 # Run every night at 2am
+0 2 * * * cd /var/www/pound && vendor/bin/pooch-job send_reminders >> /var/log/pound-jobs.log 2>&1
+```
+
+If your host can't run commands from cron, request the job over HTTP with the job key in a header, so it stays out of
+access logs:
+```shell
 0 2 * * * curl -s -H "X-Job-Key: YOUR_JOB_KEY" "https://pound.example.com/jobs/send_reminders" > /dev/null
 ```
 
@@ -129,7 +165,7 @@ Once, when setting up the server:
 - [ ] In `config/config.php`: `env` is `'prod'`, `address` starts with `https://`, the production database settings are
       filled in, and `job_key` is a long random value
 - [ ] `phinx.yml` has the same production database settings
-- [ ] Production passwords aren't in source control
+- [ ] Production passwords are in environment variables or a `.env` file on the server, not in source control
 - [ ] Cron runs any scheduled jobs
 
 On every deploy:
