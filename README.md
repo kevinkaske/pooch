@@ -8,8 +8,7 @@
 </p>
 
 # Pooch
-A simple lightweight PHP framework. I created Pooch while building [Where I Give](http://whereigiveapp.com/), an application
-to make it easy for non-profit organizations to receive donations online.
+A simple lightweight PHP framework.
 
 **New to Pooch?** [Build a Web App with Pooch](TUTORIAL.md) walks you through a complete app, step by step: a database
 table, a controller, views, forms with validation, and adding, editing and deleting records.
