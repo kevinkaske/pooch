@@ -291,7 +291,12 @@ function routeRequest(){
 			&& isRoutableAction($controller_class_name, $action)){
 			$application = new $controller_class_name($controller, $action, $id);
 
-			//Checked after the constructor so a session the app starts there is used
+			//After the constructor, so a session the app starts there is used. Otherwise
+			//Pooch starts one before the action runs, which also lets flash messages work.
+			if(csrfProtectionEnabled()){
+				startPoochSession();
+			}
+
 			if(csrfProtectionEnabled()
 				&& requestNeedsCsrfCheck()
 				&& !in_array($action, (array)$application->csrf_exempt_actions, true)

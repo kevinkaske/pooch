@@ -499,9 +499,11 @@ fetch('/dogs/create', {
 });
 ```
 
-The token is stored in the PHP session. If your app doesn't start a session itself, Pooch starts one the first time a token is
-needed, with an `HttpOnly`, `SameSite=Lax` cookie (also `Secure` over HTTPS). The check runs after your controller's
-constructor, so a session you start in `ApplicationController` is used.
+The token is stored in the PHP session. If your app doesn't start a session in its `ApplicationController` constructor, Pooch
+starts one before each action runs, with an `HttpOnly`, `SameSite=Lax` cookie (also `Secure` over HTTPS or when
+`$config['address']` starts with `https://`). That session also makes [flash messages](https://github.com/kevinkaske/flash)
+work. With CSRF protection off, start the session yourself (`session_start()` in `ApplicationController`) before using flash
+messages.
 
 Actions called by other services, such as a payment webhook, can't send a token. List them in the controller and check those
 requests another way (for example, by verifying the webhook's signature):

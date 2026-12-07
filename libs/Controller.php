@@ -99,8 +99,9 @@ Class Controller {
 	private function render(){
 		global $view_data, $view_layout, $controller, $action;
 
-		//Stopped early (see halt()), so there is nothing to render
-		if($this->halted){
+		//Stopped early (see halt()) or redirected, so there is nothing to render.
+		//Flash messages are kept for the page the redirect goes to.
+		if($this->halted || $this->redirecting){
 			return;
 		}
 
@@ -110,10 +111,8 @@ Class Controller {
 		$action = $this->action;
 
 		renderLayout();
-		//Get rid of any flash messages
-		if($this->redirecting != true){
-			unsetFlash();
-		}
+		//The flash messages have been shown, so clear them
+		unsetFlash();
 	}
 
 	//Send a status code and message and stop, without rendering the view

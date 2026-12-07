@@ -1,8 +1,9 @@
 DirectoryIndex index.php
 RewriteEngine On
 
-# Never serve dotfiles such as .htaccess or .env
-RewriteRule (^|/)\. - [F]
+# Never serve dotfiles such as .htaccess or .env. /.well-known/ stays reachable
+# because Let's Encrypt and other services use it to verify your domain.
+RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
 
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d

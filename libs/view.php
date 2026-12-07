@@ -68,22 +68,17 @@ function getAddress(){
 	global $config;
 
 	$address = isset($config['address']) ? rtrim((string)$config['address'], '/') : '';
-	$controllerIndent = '';
 
-	if (isset($config['controller_indent']) && is_string($config['controller_indent'])) {
-		$controllerIndent = trim((string)$config['controller_indent']);
-	}
-
-	// Backward-compatible fallback for existing deployments that use controller_indent_directory.
-	if ($controllerIndent === '' && isset($config['controller_indent_directory']) && is_string($config['controller_indent_directory'])) {
-		$controllerIndent = trim((string)$config['controller_indent_directory']);
-	}
+	//Same rule the router uses: controller_indent as a string, or controller_indent
+	//set to true together with controller_indent_directory. When controller_indent
+	//is false, controller_indent_directory is ignored.
+	$controllerIndent = getControllerIndentDirectoryPath();
 
 	if ($controllerIndent === '') {
 		return $address;
 	}
 
-	return $address . '/' . ltrim($controllerIndent, '/');
+	return $address . '/' . $controllerIndent;
 }
 
 function getImage($imageName){

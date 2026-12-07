@@ -12,9 +12,21 @@ print "\n";
 print getCyanColoredString("Setting up empty project...");
 
 $app_dir = realpath(__DIR__ . '/../../../../');
-recurse_copy(realpath(__DIR__ . '/base/'), $app_dir);
+$skipped = array();
+recurse_copy(realpath(__DIR__ . '/base/'), $app_dir, $skipped);
 setRandomJobKey($app_dir . '/config/config.php');
 print getCyanColoredString(" Finished!\n\n");
+if(count($skipped) > 0){
+	//composer.json is always there already (the installer downloads it first), so don't mention it
+	$skipped = array_values(array_diff($skipped, array('composer.json')));
+}
+if(count($skipped) > 0){
+	print "These files already existed, so they were left unchanged:\n";
+	foreach($skipped as $skipped_file){
+		print "  ".$skipped_file."\n";
+	}
+	print "\n";
+}
 print getLightCyanColoredString("Welcome to the Dog Pound!!!\n");
 
 function getCyanColoredString($string) {
@@ -50,16 +62,23 @@ function setRandomJobKey($config_file) {
 	file_put_contents($config_file, $contents);
 }
 
-function recurse_copy($src,$dst) {
+//Copy the skeleton app. Files that already exist are never overwritten, so running
+//this again in an existing app can't replace your code or settings.
+function recurse_copy($src, $dst, &$skipped, $relative = '') {
 	$dir = opendir($src);
-	@mkdir($dst);
+	if(!is_dir($dst)){
+		mkdir($dst);
+	}
 	while(false !== ( $file = readdir($dir)) ) {
-		if (( $file != '.' ) && ( $file != '..' )) {
-			if ( is_dir($src . '/' . $file) ) {
-				recurse_copy($src . '/' . $file,$dst . '/' . $file);
-			}else{
-				copy($src . '/' . $file,$dst . '/' . $file);
-			}
+		if ($file == '.' || $file == '..' || $file == '.DS_Store') {
+			continue;
+		}
+		if ( is_dir($src . '/' . $file) ) {
+			recurse_copy($src . '/' . $file, $dst . '/' . $file, $skipped, $relative . $file . '/');
+		}elseif(file_exists($dst . '/' . $file)){
+			$skipped[] = $relative . $file;
+		}else{
+			copy($src . '/' . $file, $dst . '/' . $file);
 		}
 	}
 	closedir($dir);

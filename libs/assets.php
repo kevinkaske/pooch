@@ -16,6 +16,7 @@ function cssTags(){
 
 function cssTagsForDeploy(){
 	global $config, $css_files;
+	$css_tags = '';
 	foreach($css_files as $css_file) {
 		$css_tags = $css_tags.$css_file.'.css ';
 	}
@@ -39,6 +40,7 @@ function jsTags(){
 
 function jsTagsForDeploy(){
 	global $config, $js_files;
+	$js_tags = '';
 	foreach($js_files as $js_file) {
 		$js_tags = $js_tags.$js_file.'.js ';
 	}

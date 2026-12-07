@@ -16,7 +16,12 @@ function startPoochSession(){
 		return false;
 	}
 
-	$secure = !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off';
+	global $config;
+
+	//Secure when this request came over HTTPS, or when the app's address is https://
+	//(covers servers behind a proxy or load balancer that handles HTTPS)
+	$secure = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+		|| (isset($config['address']) && stripos((string)$config['address'], 'https://') === 0);
 	session_set_cookie_params(array(
 		'lifetime' => 0,
 		'path'     => '/',
