@@ -1,31 +1,39 @@
 <?php
-//Get query string because $_GET does not work with mod rewrite
-//This code should be rewritten at some point... It's ugly
+//Parse the query string from REQUEST_URI into the global $query_string array.
 //
-//Multiple identical keys cannot be passed into pooch. This is a Limitation of this implimentation.
-//Example: Give the query string "id=2&id=3" the value of $query_string['id'] would be 3.
+//If the same key appears more than once, the last value wins.
+//Example: given the query string "id=2&id=3", $query_string['id'] is "3".
+//A key without "=" (such as "?debug") gets an empty string as its value.
 function getQueryString(){
 	global $query_string;
 	$query_string = array();
-	$new_query_string = array();
-	if(isset($_SERVER) && isset($_SERVER['REQUEST_URI'])){
-		if(strpos($_SERVER['REQUEST_URI'], '?')){
-			$query_string = explode('?', $_SERVER['REQUEST_URI']);
 
-			if(strpos($query_string[1], '&')){
-				$query_string = explode('&', $query_string[1]);
-				foreach ($query_string as $value) {
-					$value_array = explode('=', $value);
-					$new_query_string[urldecode($value_array[0])] = urldecode($value_array[1]);
-				}
-				$query_string = $new_query_string;
-			}else{
-				$value_array = explode('=', $query_string[1]);
-				$new_query_string[urldecode($value_array[0])] = urldecode($value_array[1]);
-			}
-		}
+	if(!isset($_SERVER['REQUEST_URI'])){
+		return;
 	}
-	$query_string = $new_query_string;
+
+	$parts = explode('?', (string)$_SERVER['REQUEST_URI'], 2);
+	if(count($parts) < 2 || $parts[1] === ''){
+		return;
+	}
+
+	//Ignore a fragment if one was sent
+	$query = explode('#', $parts[1], 2)[0];
+
+	foreach(explode('&', $query) as $pair){
+		if($pair === ''){
+			continue;
+		}
+
+		//Split on the first "=" only, so values like "abc==" stay intact
+		$key_value = explode('=', $pair, 2);
+		$key = urldecode($key_value[0]);
+		if($key === ''){
+			continue;
+		}
+
+		$query_string[$key] = isset($key_value[1]) ? urldecode($key_value[1]) : '';
+	}
 }
 
 getQueryString();

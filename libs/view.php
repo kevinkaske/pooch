@@ -1,7 +1,18 @@
 <?php
+//True when $path is a safe name for a file under views/: letters, numbers, "_", "-"
+//and "." in each part, parts separated by "/", and no part starting with "."
+//(so "..", hidden files and absolute paths are refused).
+function isSafeViewPath($path){
+	return is_string($path)
+		&& preg_match('#^[A-Za-z0-9_\-][A-Za-z0-9_.\-]*(/[A-Za-z0-9_\-][A-Za-z0-9_.\-]*)*$#', $path) === 1;
+}
+
 function renderLayout(){
 	global $controller, $action, $view_layout, $config, $application_data, $view_data, $query_string, $response_type;
 	if($view_layout != null && $view_layout != 'none'){
+		if(!isSafeViewPath($view_layout)){
+			throw new InvalidArgumentException('Pooch: invalid layout name. Use a name like "application" or "admin/main".');
+		}
 		if($response_type == 'html'){
 			if (file_exists(ROOT.'/views/layouts/'.$view_layout.'.php')) {
 				include(ROOT.'/views/layouts/'.$view_layout.'.php');
@@ -33,6 +44,11 @@ function renderView(){
 
 function includePartial($partial_path){
 	global $controller, $action, $config, $application_data, $view_data, $query_string;
+	//Only files inside views/ can be included, so a path that reaches this from user
+	//input can't load other files on the server.
+	if(!isSafeViewPath($partial_path)){
+		throw new InvalidArgumentException('Pooch: invalid partial path. Use a path under views/ like "dogs/_dog_card".');
+	}
 	include(ROOT.'/views/'.$partial_path.'.php');
 }
 

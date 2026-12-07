@@ -72,7 +72,8 @@ $config['csrf_protection'] = true;
 // Production
 //---------------------------------------------
 if($config['env'] == 'prod'){
-	$config['address'] = 'http://www.example.com';
+	//Serve production over HTTPS so logins and session cookies can't be read in transit
+	$config['address'] = 'https://www.example.com';
 	//Get deploy id into a constant
 	include(ROOT.'/deploy_id.php');
 }
@@ -100,9 +101,20 @@ if($config['env'] == 'dev'){
 
 //---------------------------------------------
 // Database
+// Development uses a local MySQL server's default root account. In
+// production, create a MySQL user just for this app, with a strong
+// password and access to only this app's database. Never use root.
+// Keep phinx.yml in step with these settings.
 //---------------------------------------------
-$config['db_host'] = 'localhost';
-$config['db_username'] = 'root';
-$config['db_password'] = '';
-$config['db_database'] = 'database_name';
+if($config['env'] == 'prod'){
+	$config['db_host'] = 'localhost';
+	$config['db_username'] = 'your_db_user';
+	$config['db_password'] = 'your_db_password';
+	$config['db_database'] = 'database_name';
+}else{
+	$config['db_host'] = 'localhost';
+	$config['db_username'] = 'root';
+	$config['db_password'] = '';
+	$config['db_database'] = 'database_name';
+}
 ?>

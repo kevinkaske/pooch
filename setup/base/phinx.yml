@@ -1,6 +1,7 @@
 paths:
     migrations: '%%PHINX_CONFIG_DIR%%/migrations'
 
+# Keep these in step with the database settings in config/config.php.
 environments:
     default_migration_table: phinxlog
     default_database: development
@@ -9,15 +10,16 @@ environments:
         host: localhost
         name: database_name
         user: root
-        pass: root
+        pass: ''
         port: 3306
         charset: utf8
 
+    # Use a MySQL user made just for this app, with a strong password. Never root.
     production:
         adapter: mysql
         host: localhost
         name: database_name
-        user: root
-        pass: root
+        user: your_db_user
+        pass: your_db_password
         port: 3306
         charset: utf8

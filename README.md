@@ -220,6 +220,13 @@ CREATE DATABASE pound;
 You will then need to update the config files to point at this new database. Update the database connection details in both
 config/config.php and phinx.yml files.
 
+The development settings use MySQL's local `root` account for convenience. For production, create a MySQL user just for your
+app, with a strong password and access to only its own database, and put it in the production blocks of both files:
+```sql
+CREATE USER 'pound_app'@'localhost' IDENTIFIED BY 'a-long-random-password';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP ON pound.* TO 'pound_app'@'localhost';
+```
+
 ### Database Migrations
 Database migrations give you a way of keeping track of changes to your database schema in source control. This way you can keep your
 various database environments in sync.
@@ -291,7 +298,7 @@ All application configuration lives in `config/config.php` in the global `$confi
 | Option | Description |
 | --- | --- |
 | `$config['env']` | `'dev'` or `'prod'`. Controls asset handling, error display and which address block is used. Error details are only shown on the page in `'dev'`; in any other environment Pooch logs them instead. |
-| `$config['address']` | The base URL of your application (e.g. `http://localhost:8000`). Used to build links, asset URLs and redirects. Set separately in the dev and prod blocks. |
+| `$config['address']` | The base URL of your application (e.g. `http://localhost:8000`). Used to build links, asset URLs and redirects. Set separately in the dev and prod blocks. Use `https://` in production. |
 | `$config['controller_indent']` | Use when your app does not live at the root of the server (e.g. `http://localhost/example`). Set it to the subdirectory name as a string (`'example'`, or `'apps/example'` for several levels), or to `true` together with `$config['controller_indent_directory']`. Set to `false` when the app is at the server root. |
 | `$config['controller_indent_directory']` | The subdirectory name used when `controller_indent` is `true`. |
 | `$config['root_controller']` / `$config['root_action']` | The controller and action called for `/`. Defaults to `welcome` / `index`. |
@@ -299,7 +306,7 @@ All application configuration lives in `config/config.php` in the global `$confi
 | `$config['job_key']` | Secret key required to run [scheduled jobs](#scheduled-jobs) in every environment. The installer sets a random one; jobs refuse to run while it is empty or still the old placeholder. |
 | `$config['password_options']` | Options you can pass to PHP's `password_hash()`. New apps use `['cost' => 12]`; don't go lower. |
 | `$config['csrf_protection']` | When `true`, POST, PUT, PATCH and DELETE requests need a valid CSRF token (see [Forms and CSRF Protection](#forms-and-csrf-protection)). On in new apps; off when the setting is missing. |
-| `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details. |
+| `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details, set separately for production and development. Production should use a dedicated MySQL user, never `root` (see [Database Setup](#database-setup)). |
 
 The config file also sets the timezone, locale and PHP error reporting. You are free to add your own application specific
 options under the "Custom Application Specific Options" section; `$config` is available in every controller (`$this->config`) and view.
@@ -353,7 +360,8 @@ views):
 $breed = $this->query_string['breed'];
 ```
 
-Note: if the same key appears more than once (`?id=2&id=3`), only the last value is kept.
+Note: if the same key appears more than once (`?id=2&id=3`), only the last value is kept. A key without a value (`?debug`) is set
+to an empty string.
 
 ## Controllers
 Controllers live in `controllers/` and are named `{name}_controller.php` with a class named `{Name}Controller` that extends
@@ -446,7 +454,9 @@ JavaScript into your page (cross-site scripting):
 ```
 
 ### Partials
-Reuse snippets of markup with `includePartial()`. The path is relative to the `views` directory:
+Reuse snippets of markup with `includePartial()`. The path is relative to the `views` directory. Each part of the path may use
+letters, numbers, `_`, `-` and `.`, but can't start with `.`. Anything else (such as `../` or an absolute path) throws an
+`InvalidArgumentException`, so a partial can never load a file outside `views/`. Layout names follow the same rule.
 ```php
 <?php includePartial('dogs/_dog_card'); ?>   // includes views/dogs/_dog_card.php
 ```
