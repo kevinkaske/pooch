@@ -41,11 +41,10 @@
 <main class="pooch-welcome">
 	<div class="hero">
 		<svg class="paw" viewBox="0 0 64 64" aria-hidden="true" fill="currentColor">
-			<ellipse cx="18" cy="22" rx="6" ry="8"/>
-			<ellipse cx="32" cy="15" rx="6" ry="8"/>
-			<ellipse cx="46" cy="22" rx="6" ry="8"/>
-			<ellipse cx="9" cy="36" rx="5" ry="7" transform="rotate(-20 9 36)"/>
-			<ellipse cx="55" cy="36" rx="5" ry="7" transform="rotate(20 55 36)"/>
+			<ellipse cx="12" cy="28" rx="5.5" ry="7.5" transform="rotate(-25 12 28)"/>
+			<ellipse cx="25" cy="15" rx="6" ry="8" transform="rotate(-8 25 15)"/>
+			<ellipse cx="39" cy="15" rx="6" ry="8" transform="rotate(8 39 15)"/>
+			<ellipse cx="52" cy="28" rx="5.5" ry="7.5" transform="rotate(25 52 28)"/>
 			<path d="M32 30c-9 0-17 10-17 18 0 6 5 9 10 9 3 0 5-2 7-2s4 2 7 2c5 0 10-3 10-9 0-8-8-18-17-18z"/>
 		</svg>
 		<p class="greeting"><?php echo h($view_data['greeting']); ?></p>
