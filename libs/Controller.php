@@ -44,6 +44,10 @@ Class Controller {
 	//Actions in this controller that skip the CSRF check (for example a webhook
 	//called by another service). Override in your controller: public $csrf_exempt_actions = array('webhook');
 	public $csrf_exempt_actions = array();
+	//Actions that change data and must not run from a plain link or GET request.
+	//They only accept POST (or PUT, PATCH or DELETE), so the CSRF check always applies.
+	//Override in your controller: public $post_only_actions = array('create', 'delete');
+	public $post_only_actions = array();
 	private $redirecting = false;
 	private $halted = false;
 
@@ -130,7 +134,11 @@ Class Controller {
 		global $config;
 
 		$this->redirecting = true;
-		$url = (string)$url;
+		//Percent-encode control characters and spaces. A newline would otherwise make
+		//PHP refuse the Location header and send a blank page instead of redirecting.
+		$url = preg_replace_callback('/[\x00-\x20\x7F]/', function($match){
+			return rawurlencode($match[0]);
+		}, (string)$url);
 		$address = rtrim((string)$config['address'], '/');
 
 		if(preg_match('#^[A-Za-z][A-Za-z0-9+.\-]*:#', $url) === 1){

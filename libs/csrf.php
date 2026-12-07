@@ -29,6 +29,9 @@ function startPoochSession(){
 		'httponly' => true,
 		'samesite' => 'Lax',
 	));
+	//Refuse session IDs the server didn't create, so an attacker can't plant a
+	//session ID in a visitor's browser and take over the session later
+	ini_set('session.use_strict_mode', '1');
 	return session_start();
 }
 

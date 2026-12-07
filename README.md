@@ -175,6 +175,8 @@ move one over:
    [Redirects](#redirects)).
 9. Replace `"minimum-stability": "dev"` in your `composer.json` with the requirements shown in
    [Manual Installation](#manual-installation), then run `composer update`.
+10. List each action that changes data in its controller's `$post_only_actions`, so it can't be triggered by a link (see
+    [Forms and CSRF Protection](#forms-and-csrf-protection)).
 
 ## Getting Started
 ### Servers
@@ -305,6 +307,7 @@ All application configuration lives in `config/config.php` in the global `$confi
 | `$config['404_page']` | Path (relative to the app root) of the page shown when a controller or action can't be found. |
 | `$config['job_key']` | Secret key required to run [scheduled jobs](#scheduled-jobs) in every environment. The installer sets a random one; jobs refuse to run while it is empty or still the old placeholder. |
 | `$config['password_options']` | Options you can pass to PHP's `password_hash()`. New apps use `['cost' => 12]`; don't go lower. |
+| `$config['security_headers']` | Pooch sends headers that stop other sites showing your pages in a frame (clickjacking), stop browsers guessing content types, and limit the `Referer` sent to other sites. Set to `false` to turn them off, for example if your app must be embedded in another site. You can also replace any one of them with your own `header()` call. |
 | `$config['csrf_protection']` | When `true`, POST, PUT, PATCH and DELETE requests need a valid CSRF token (see [Forms and CSRF Protection](#forms-and-csrf-protection)). On in new apps; off when the setting is missing. |
 | `$config['db_host']`, `db_username`, `db_password`, `db_database` | MySQL connection details, set separately for production and development. Production should use a dedicated MySQL user, never `root` (see [Database Setup](#database-setup)). |
 
@@ -388,6 +391,7 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->redirect($url, $allow_external = false)` | Sends a redirect and stops execution. Flash messages are kept for the next request. See [Redirects](#redirects). |
 | `$this->halt($status, $message)` | Sends a status code and message and stops without rendering the view. |
 | `$this->csrf_exempt_actions` | Actions in this controller that skip the CSRF check (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
+| `$this->post_only_actions` | Actions that change data. They answer only POST, PUT, PATCH or DELETE requests, with a 405 for GET (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->addToApplicationData($key, $value)` | Adds data to `$application_data`, which is available in layouts, views and partials. Handy for things like the current user's name in a navigation bar. |
 | `$this->sendMessageToConsole($var)` | `var_dump`s a value to the PHP built in server's console. See [Debugging](#debugging). |
 
@@ -395,6 +399,9 @@ whose names start with an underscore. The URL must also match the method name ex
 ```php
 <?php
 class DogsController extends ApplicationController{
+  //Only accept create from a form post, never from a link
+  public $post_only_actions = array('create');
+
   function show(){
     $this->db->where('id', $this->id);
     $this->values['dog'] = $this->db->getOne('dogs');
@@ -514,7 +521,16 @@ class PaymentsController extends ApplicationController{
 }
 ```
 
-GET requests are never checked, so don't use them for actions that change data.
+GET requests are never checked, and every action answers GET by default. So list each action that changes data in
+`$post_only_actions`. Otherwise another site could trigger it with a plain link or image, such as
+`<img src="https://your-app/dogs/delete/5">`:
+```php
+class DogsController extends ApplicationController{
+  public $post_only_actions = array('create', 'update', 'delete');
+  ...
+}
+```
+A GET request to one of those actions gets a 405 response, and the action never runs.
 
 ## JSON and XML Responses
 Pooch can respond with HTML, JSON or XML from the same action. The response type is chosen from (in order):

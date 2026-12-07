@@ -205,9 +205,30 @@ function hideErrorsOutsideDev(){
 	}
 }
 
+//Headers that make browsers refuse to show the app inside another site's frame
+//(clickjacking), stop them guessing content types, and limit what the Referer
+//header reveals to other sites. Turn off with $config['security_headers'] = false.
+//An app can still replace any of them by calling header() with the same name.
+function sendSecurityHeaders(){
+	global $config;
+
+	if(isset($config['security_headers']) && $config['security_headers'] === false){
+		return;
+	}
+	if(headers_sent()){
+		return;
+	}
+
+	header('X-Frame-Options: SAMEORIGIN');
+	header("Content-Security-Policy: frame-ancestors 'self'");
+	header('X-Content-Type-Options: nosniff');
+	header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+
 function routeRequest(){
 	global $config, $application, $controller, $action, $id, $query_string;
 	hideErrorsOutsideDev();
+	sendSecurityHeaders();
 
 	$uri = normalizeRoutePath(rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)));
 
@@ -295,6 +316,11 @@ function routeRequest(){
 			//Pooch starts one before the action runs, which also lets flash messages work.
 			if(csrfProtectionEnabled()){
 				startPoochSession();
+			}
+
+			if(in_array($action, (array)$application->post_only_actions, true) && !requestNeedsCsrfCheck()){
+				header('Allow: POST, PUT, PATCH, DELETE');
+				$application->halt(405, 'Error: This action only accepts POST requests');
 			}
 
 			if(csrfProtectionEnabled()
