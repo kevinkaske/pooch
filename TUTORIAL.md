@@ -55,9 +55,9 @@ php -S localhost:8000 router.php
 
 Open http://localhost:8000 and you'll see Pooch's welcome page:
 
-<img src="assets/tutorial/welcome.png" alt="Pooch's welcome page: the words Yo! Welcome to Pooch! in plain black text on a white page" width="720">
+<img src="assets/tutorial/welcome.png" alt="Pooch's welcome page: a paw print, a greeting, Welcome to Pooch, three next steps and links to this tutorial and the documentation" width="720">
 
-It's deliberately plain. You'll replace it with the list of dogs in [step 4](#4-make-dogs-the-home-page).
+You'll replace it with the list of dogs in [step 4](#4-make-dogs-the-home-page).
 
 Leave the server running in its own terminal window and use a second window for the commands in the rest of this guide.
 
