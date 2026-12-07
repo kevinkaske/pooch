@@ -621,49 +621,13 @@ vendor/bin/phinx migrate -e production
 
 **Combined CSS and JavaScript.** In production, Pooch loads one combined CSS file and one JavaScript file instead of
 each file separately, and reads their names from a `deploy_id.php` file in the app folder. The app won't start without
-it. Create `build.php` in the app folder (next to `router.php`, not in `public/`):
-
-```php
-<?php
-//Run this on every deploy: php build.php
-//
-//It combines the files listed in assets/css.php and assets/js.php into one CSS
-//and one JavaScript file, and writes deploy_id.php, which tells production
-//which combined files to load.
-include __DIR__.'/assets/css.php';
-include __DIR__.'/assets/js.php';
-
-function combineAssets($files, $type){
-	$folder = __DIR__.'/public/assets/'.$type;
-
-	$contents = '';
-	foreach($files as $file){
-		$contents .= file_get_contents($folder.'/'.$file.'.'.$type)."\n";
-	}
-
-	$md5 = md5($contents);
-	file_put_contents($folder.'/master'.$md5.'.'.$type, $contents);
-	return $md5;
-}
-
-$css_md5 = combineAssets($css_files, 'css');
-$js_md5 = combineAssets($js_files, 'js');
-
-file_put_contents(__DIR__.'/deploy_id.php', "<?php\n"
-	."\$deploy_id = '".time()."';\n"
-	."\$css_md5 = '".$css_md5."';\n"
-	."\$js_md5 = '".$js_md5."';\n"
-	."?>\n");
-
-echo "Built master".$css_md5.".css and master".$js_md5.".js\n";
-?>
-```
-
-Run it on every deploy, after copying the new code to the server:
+it. Pooch comes with a command that builds them. Run it on every deploy, after copying the new code to the server:
 
 ```shell
-php build.php
+vendor/bin/pooch-build
 ```
+
+See [Assets](README.md#assets-css-javascript-and-images) in the README for what it does.
 
 ## Where to go next
 - The [README](README.md) covers everything Pooch can do, including [custom routes](README.md#custom-routes) (for

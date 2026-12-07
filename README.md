@@ -601,9 +601,25 @@ Then output them in your layout:
 ```
 
 In **development** each file gets its own tag so you can debug them individually. In **production**, `cssTags()` and `jsTags()` output a
-single combined file (`public/assets/css/master{$css_md5}.css` and `public/assets/js/master{$js_md5}.js`). Your deploy process is responsible for
-building these combined files and for creating a `deploy_id.php` file in the app root that sets `$deploy_id`, `$css_md5` and
-`$js_md5`. `cssTagsForDeploy()` and `jsTagsForDeploy()` print the list of files in load order to help a build script concatenate them.
+single combined file (`public/assets/css/master{$css_md5}.css` and `public/assets/js/master{$js_md5}.js`), and reads their
+names from a `deploy_id.php` file in the app folder. Production won't start without that file.
+
+Build them with the command that comes with Pooch. Run it from the app folder on every deploy, after copying the new code:
+```shell
+vendor/bin/pooch-build
+```
+```
+Built public/assets/css/master4d89043ea3c12d9a196d171ec0544d1b.css from 1 file
+Built public/assets/js/master013d5e43ab7f02c3f6dc6d6e30888da9.js from 1 file
+Wrote deploy_id.php
+```
+It combines the files in the order they're listed in `assets/css.php` and `assets/js.php`, and writes `deploy_id.php` with
+their names and a new `$deploy_id`, which `getImage()` adds to image URLs so browsers fetch fresh copies. If a listed file is
+missing, it stops with an error and changes nothing. Old combined files are left in place, so pages already open in a
+browser keep working; delete them whenever you like.
+
+If you'd rather build assets your own way, `cssTagsForDeploy()` and `jsTagsForDeploy()` print the list of files in load
+order.
 
 Images go in `public/assets/img/` and are referenced with `getImage('logo.png')`.
 

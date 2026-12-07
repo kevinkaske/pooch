@@ -1,0 +1,86 @@
+#!/usr/bin/env php
+<?php
+//Builds a Pooch app's production assets. Run it from the app folder on every deploy:
+//
+//  vendor/bin/pooch-build
+//
+//It combines the stylesheets listed in assets/css.php and the scripts listed in
+//assets/js.php into one file each (assets/css/master{md5}.css and
+//assets/js/master{md5}.js under public/), and writes deploy_id.php, which
+//cssTags(), jsTags() and getImage() use in production.
+
+if(PHP_SAPI !== 'cli'){
+	exit(1);
+}
+
+//The app folder: where Composer installed Pooch (vendor/kevinkaske/pooch/bin/),
+//or else the current folder
+function poochBuildFindAppRoot(){
+	foreach(array(dirname(__DIR__, 4), getcwd()) as $folder){
+		if(is_string($folder) && is_file($folder.'/assets/css.php') && is_file($folder.'/assets/js.php')){
+			return $folder;
+		}
+	}
+	return null;
+}
+
+function poochBuildFail($message){
+	fwrite(STDERR, 'Error: '.$message."\n");
+	exit(1);
+}
+
+//Read every file first, so nothing is written if one is missing
+function poochBuildCombine($assets_folder, $files, $type){
+	if(!is_array($files)){
+		poochBuildFail('assets/'.$type.'.php must set $'.$type.'_files to a list of file names.');
+	}
+
+	$contents = '';
+	foreach($files as $file){
+		$path = $assets_folder.'/'.$type.'/'.$file.'.'.$type;
+		if(!is_file($path)){
+			poochBuildFail('"'.$file.'" is listed in assets/'.$type.'.php, but '.$path.' doesn\'t exist.');
+		}
+		$contents .= file_get_contents($path)."\n";
+	}
+
+	return $contents;
+}
+
+function poochBuildWrite($path, $contents){
+	if(file_put_contents($path, $contents) === false){
+		poochBuildFail('couldn\'t write '.$path.'.');
+	}
+}
+
+$app_root = poochBuildFindAppRoot();
+if($app_root === null){
+	poochBuildFail('run this from your Pooch app\'s folder (the one with assets/css.php and assets/js.php).');
+}
+
+//Apps created before Pooch 1.0 keep their assets outside public/
+$assets_folder = is_dir($app_root.'/public/assets') ? $app_root.'/public/assets' : $app_root.'/assets';
+
+$css_files = null;
+$js_files = null;
+include $app_root.'/assets/css.php';
+include $app_root.'/assets/js.php';
+
+$css = poochBuildCombine($assets_folder, $css_files, 'css');
+$js = poochBuildCombine($assets_folder, $js_files, 'js');
+$css_md5 = md5($css);
+$js_md5 = md5($js);
+
+poochBuildWrite($assets_folder.'/css/master'.$css_md5.'.css', $css);
+poochBuildWrite($assets_folder.'/js/master'.$js_md5.'.js', $js);
+poochBuildWrite($app_root.'/deploy_id.php', "<?php\n"
+	.'$deploy_id = '.var_export((string)time(), true).";\n"
+	.'$css_md5 = '.var_export($css_md5, true).";\n"
+	.'$js_md5 = '.var_export($js_md5, true).";\n"
+	."?>\n");
+
+$relative = substr($assets_folder, strlen($app_root) + 1);
+$file_count = function($files){ return count($files) == 1 ? '1 file' : count($files).' files'; };
+echo 'Built '.$relative.'/css/master'.$css_md5.'.css from '.$file_count($css_files)."\n";
+echo 'Built '.$relative.'/js/master'.$js_md5.'.js from '.$file_count($js_files)."\n";
+echo "Wrote deploy_id.php\n";
