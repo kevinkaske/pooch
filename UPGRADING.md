@@ -1,7 +1,8 @@
 # Upgrading a Pooch App
 
 When you update Pooch, Composer replaces the framework in `vendor/`, but it never changes your app's own files (your
-config, layout, `.htaccess` and so on). This guide lists the changes to make yourself.
+config, layout, `.htaccess` and so on). This guide lists the changes to make yourself. For everything that changed in each
+release, see the [Changelog](CHANGELOG.md).
 
 - [Updating to a newer 1.x release](#updating-to-a-newer-1x-release)
 - [Moving an app from before 1.0](#moving-an-app-from-before-10)

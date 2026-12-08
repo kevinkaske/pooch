@@ -13,13 +13,15 @@ A simple lightweight PHP framework.
 **New to Pooch?** [Build a Web App with Pooch](TUTORIAL.md) walks you through a complete app, step by step: a database
 table, a controller, views, forms with validation, and adding, editing and deleting records.
 
-**Other guides:** [Deploying a Pooch App](DEPLOYMENT.md) covers putting an app on a server, and
-[Upgrading a Pooch App](UPGRADING.md) covers updating Pooch and moving older apps over.
+**Other guides:** [Deploying a Pooch App](DEPLOYMENT.md) covers putting an app on a server,
+[Upgrading a Pooch App](UPGRADING.md) covers updating Pooch and moving older apps over, and the
+[Changelog](CHANGELOG.md) lists what changed in each release.
 
 ## Table of Contents
 - [Tutorial: Build a Web App with Pooch](TUTORIAL.md)
 - [Deploying a Pooch App](DEPLOYMENT.md)
 - [Upgrading a Pooch App](UPGRADING.md)
+- [Changelog](CHANGELOG.md)
 - [About](#about)
 - [Requirements](#requirements)
 - [Installation](#installation)
