@@ -222,7 +222,8 @@ Class Controller {
 		$url = preg_replace_callback('/[\x00-\x20\x7F]/', function($match){
 			return rawurlencode($match[0]);
 		}, (string)$url);
-		$address = rtrim((string)$config['address'], '/');
+		//The app's own address, with its folder (controller_indent) if it has one
+		$address = getAddress();
 
 		if(preg_match('#^[A-Za-z][A-Za-z0-9+.\-]*:#', $url) === 1){
 			//A full URL with a scheme, such as https://...

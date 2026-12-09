@@ -7,6 +7,7 @@ in the README.
 ## Contents
 - [What the server needs](#what-the-server-needs)
 - [Web server](#web-server)
+- [Serving from a folder](#serving-from-a-folder)
 - [HTTPS](#https)
 - [Database](#database)
 - [Production settings](#production-settings)
@@ -57,6 +58,25 @@ location ~ \.php$ {
     fastcgi_pass unix:/run/php/php8.3-fpm.sock;
 }
 ```
+
+## Serving from a folder
+To serve the app from a folder of another site, such as `https://www.example.com/portal`, keep the app outside the site's
+web directory and make the folder a symbolic link to the app's `public/` folder:
+```shell
+ln -s ~/apps/portal/public ~/example.com/portal
+```
+Don't copy the whole app into the web directory: `.env`, `config/config.php` and your code would be downloadable. Through the
+link, only `public/` is reachable, and the bundled `public/.htaccess` works as it is (Apache must allow symbolic links with
+`Options FollowSymLinks` or `SymLinksIfOwnerMatch`, which most hosts do).
+
+Then tell Pooch about the folder in `config/config.php`. `address` stays the site's origin, with no path:
+```php
+$config['address'] = 'https://www.example.com';
+$config['controller_indent'] = 'portal';
+```
+Pooch adds `/portal` to every link, redirect and asset URL, and only answers requests inside the folder. Give the app its own
+`$config['session_name']`, since its session cookie is shared with the rest of the host. See
+[Serving From a Folder](README.md#serving-from-a-folder) in the README.
 
 ## HTTPS
 Serve production over HTTPS, so logins and session cookies can't be read in transit.
@@ -159,7 +179,8 @@ access logs:
 
 ## Checklist
 Once, when setting up the server:
-- [ ] The document root is `public/` (or Apache serves the app folder and its `.htaccess` sends requests into `public/`)
+- [ ] The document root is `public/` (or Apache serves the app folder and its `.htaccess` sends requests into `public/`, or
+      the site's folder is a link to `public/` and `controller_indent` names it)
 - [ ] The site is served over HTTPS
 - [ ] The database uses `utf8mb4`, with its own MySQL user (not `root`)
 - [ ] In `config/config.php`: `env` is `'prod'`, `address` starts with `https://`, the production database settings are

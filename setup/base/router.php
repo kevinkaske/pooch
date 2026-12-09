@@ -6,15 +6,29 @@
 //folder can't be downloaded or run directly.
 $public_dir = realpath(__DIR__ . '/public');
 $request_path = rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
-//realpath() throws on a null byte (%00), so treat such a path as "not a file"
-$file = str_contains($request_path, "\0") ? false : realpath($public_dir . '/' . ltrim($request_path, '/'));
 
-if ($file !== false
-	&& is_file($file)
-	&& str_starts_with($file, $public_dir . DIRECTORY_SEPARATOR)
-	&& $file !== $public_dir . DIRECTORY_SEPARATOR . 'index.php'
-	&& substr(basename($file), 0, 1) !== '.'
-	&& strtolower(pathinfo($file, PATHINFO_EXTENSION)) !== 'php') {
+//The file in public/ that a path names, if it's one that may be served
+$public_file = function ($path) use ($public_dir) {
+	//realpath() throws on a null byte (%00), so treat such a path as "not a file"
+	$file = str_contains($path, "\0") ? false : realpath($public_dir . '/' . ltrim($path, '/'));
+	$servable = $file !== false
+		&& is_file($file)
+		&& str_starts_with($file, $public_dir . DIRECTORY_SEPARATOR)
+		&& $file !== $public_dir . DIRECTORY_SEPARATOR . 'index.php'
+		&& substr(basename($file), 0, 1) !== '.'
+		&& strtolower(pathinfo($file, PATHINFO_EXTENSION)) !== 'php';
+	return $servable ? $file : false;
+};
+
+//An app served from a folder (controller_indent) links to /folder/assets/..., so also look
+//for the file without up to three leading folders
+$file = $public_file($request_path);
+$parts = explode('/', ltrim($request_path, '/'));
+for ($i = 1; $file === false && $i <= 3 && $i < count($parts); $i++) {
+	$file = $public_file('/' . implode('/', array_slice($parts, $i)));
+}
+
+if ($file !== false) {
 
 	$types = array(
 		'css' => 'text/css', 'js' => 'text/javascript', 'mjs' => 'text/javascript', 'json' => 'application/json',

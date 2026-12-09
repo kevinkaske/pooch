@@ -52,16 +52,9 @@ function includePartial($partial_path){
 	include(ROOT.'/views/'.$partial_path.'.php');
 }
 
+//The full URL of a path in this app, folder included. Same as appUrl().
 function getPath($path){
-	global $config;
-
-	//If the path needs a slash
-	$slash = '';
-	if(substr($path, 0, 1) != '/' && $config['address'] != '/'){
-		$slash = '/';
-	}
-
-	return $config['address'].$slash.$path;
+	return appUrl($path);
 }
 
 function getAddress(){
@@ -81,13 +74,41 @@ function getAddress(){
 	return $address . '/' . $controllerIndent;
 }
 
+//The folder the app is served from ($config['controller_indent']), with a leading slash:
+//'/portal', or '' at the site root. Put it in front of links in views, such as
+//href="/library" written as basePath().'/library'.
+if(!function_exists('basePath')){
+	function basePath(){
+		$indent = getControllerIndentDirectoryPath();
+		return $indent === '' ? '' : '/'.$indent;
+	}
+}
+
+//The full URL of a path in this app, folder included: with address https://www.example.com
+//and controller_indent 'portal', appUrl('/library') is https://www.example.com/portal/library
+if(!function_exists('appUrl')){
+	function appUrl($path = '/'){
+		return getAddress().'/'.ltrim((string)$path, '/\\');
+	}
+}
+
+//The path of this request without the app's folder, query string included: '/portal/library?x=1'
+//gives '/library?x=1'. Use it to remember a page to come back to, then redirect() to it.
+if(!function_exists('currentPath')){
+	function currentPath(){
+		$uri = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/';
+		$path = poochStripBasePath($uri);
+		return $path === null ? '/' : $path;
+	}
+}
+
 function getImage($imageName){
 	global $config, $deploy_id;
 
 	if($config['env'] == 'prod'){
-		return $config['address'].'/assets/img/'.$imageName.'?'.$deploy_id;
+		return getAddress().'/assets/img/'.$imageName.'?'.$deploy_id;
 	}else{
-		return $config['address'].'/assets/img/'.$imageName;
+		return getAddress().'/assets/img/'.$imageName;
 	}
 }
 

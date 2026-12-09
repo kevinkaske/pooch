@@ -429,7 +429,27 @@ function poochCsrfFailure($application){
 function poochSafeRefererPath(){
 	$referer = isset($_SERVER['HTTP_REFERER']) && is_string($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '';
 	$path = $referer !== '' ? parse_url($referer, PHP_URL_PATH) : null;
-	return poochIsSafeLocalPath($path) ? $path : '/';
+	if(!poochIsSafeLocalPath($path)){
+		return '/';
+	}
+	//redirect() adds the app's folder, so take it off here. A page outside the app goes home.
+	$path = poochStripBasePath($path);
+	return $path === null ? '/' : $path;
+}
+
+//$path without the app's folder ('/portal/library?x=1' gives '/library?x=1'), or null when
+//$path is outside the folder. Unchanged when the app has no folder.
+function poochStripBasePath($path){
+	$path = (string)$path;
+	$base = basePath();
+	if($base === ''){
+		return $path;
+	}
+	if($path === $base || str_starts_with($path, $base.'/') || str_starts_with($path, $base.'?')){
+		$rest = substr($path, strlen($base));
+		return ($rest === '' || $rest[0] === '?') ? '/'.$rest : $rest;
+	}
+	return null;
 }
 
 //A path that can only mean a page on this site: one leading "/", and no "//", "\" or
@@ -450,6 +470,11 @@ function routeRequest(){
 	sendSecurityHeaders();
 
 	$uri = normalizeRoutePath(rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)));
+
+	//An app in a folder (controller_indent) only answers paths in that folder
+	if(poochStripBasePath($uri) === null){
+		renderNotFound();
+	}
 
 	$urlArray = array_values(array_filter(explode('/', $uri), 'strlen'));
 

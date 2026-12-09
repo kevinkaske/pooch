@@ -6,7 +6,23 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+Apps at the root of their site behave exactly as before.
+
+### Added
+- `basePath()`, `appUrl($path)` and `currentPath()`, for apps served from a folder (`$config['controller_indent']`):
+  the folder, a full URL in the app, and the current path without the folder.
+- DEPLOYMENT.md explains serving an app from a folder of another site, through a link to `public/`.
+
+### Changed
+- An app served from a folder now works fully from it. `redirect()`, `getPath()`, `cssTags()`, `jsTags()` and
+  `getImage()` add the folder, as `getAddress()` already did, so `redirect('/library')` goes to `/portal/library`
+  instead of `/library`, and stylesheets, scripts and images no longer 404.
+- An app in a folder only answers requests inside it: `/other/library` gets a 404 instead of reaching the library page.
+- After a failed CSRF check in `'redirect'` mode, the visitor goes back to the right page in a folder, instead of a path
+  with the folder twice. A Referer outside the app goes to the app's home page.
+- PHP's built-in server router (`router.php` in new apps) also finds files in `public/` under a folder.
+- The starter config describes `controller_indent` as the folder name, and drops the unused
+  `controller_indent_directory` line.
 
 ## [1.5.1] - 2026-12-07
 ### Fixed

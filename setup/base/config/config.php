@@ -94,7 +94,9 @@ $config['sessionless_paths'] = array();
 // Production
 //---------------------------------------------
 if($config['env'] == 'prod'){
-	//Serve production over HTTPS so logins and session cookies can't be read in transit
+	//Serve production over HTTPS so logins and session cookies can't be read in transit.
+	//The origin only, with no path. For an app in a folder, such as
+	//https://www.example.com/portal, also set $config['controller_indent'] = 'portal';
 	$config['address'] = 'https://www.example.com';
 	//Get deploy id into a constant
 	include(ROOT.'/deploy_id.php');
@@ -107,13 +109,9 @@ if($config['env'] == 'dev'){
 	//Matches PHP's built in server: php -S localhost:8000 router.php
 	//Change this if you serve the app from somewhere else.
 	$config['address'] = 'http://localhost:8000';
-	//Set controller_indent to true if this application is not
-	//at the root of the server. Example: if the server address
-	//is http://localhost you would set it to false. If the
-	//address is something like http://localhost/example you
-	//would set it to true.
+	//If the app is served from a folder, such as http://localhost/example, keep the folder
+	//out of address and set it here: $config['controller_indent'] = 'example';
 	$config['controller_indent'] = false;
-	$config['controller_indent_directory'] = 'example';
 }
 
 //---------------------------------------------

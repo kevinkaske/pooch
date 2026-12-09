@@ -28,6 +28,7 @@ table, a controller, views, forms with validation, and adding, editing and delet
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
+- [Serving From a Folder](#serving-from-a-folder)
 - [Environment Variables](#environment-variables)
 - [Routing](#routing)
 - [Controllers](#controllers)
@@ -232,8 +233,8 @@ All application configuration lives in `config/config.php` in the global `$confi
 | Option | Description |
 | --- | --- |
 | `$config['env']` | `'dev'` or `'prod'`. Controls asset handling, error display and which address block is used. Error details are only shown on the page in `'dev'`; in any other environment Pooch logs them instead. |
-| `$config['address']` | The base URL of your application (e.g. `http://localhost:8000`). Used to build links, asset URLs and redirects. Set separately in the dev and prod blocks. Use `https://` in production. |
-| `$config['controller_indent']` | Use when your app does not live at the root of the server (e.g. `http://localhost/example`). Set it to the subdirectory name as a string (`'example'`, or `'apps/example'` for several levels), or to `true` together with `$config['controller_indent_directory']`. Set to `false` when the app is at the server root. |
+| `$config['address']` | Your site's origin: scheme, host and port, with no path and no trailing slash (e.g. `http://localhost:8000`). Used to build links, asset URLs and redirects. Set separately in the dev and prod blocks. Use `https://` in production. For an app in a folder, put the folder in `controller_indent`, not here. |
+| `$config['controller_indent']` | The folder the app is served from, when it isn't at the root of the site: `'portal'` for `https://www.example.com/portal`, or `'apps/portal'` for more than one level. `false` at the site root. Pooch adds the folder to every URL it builds, so paths in your code leave it out (see [Serving From a Folder](#serving-from-a-folder)). Setting it to `true` together with `$config['controller_indent_directory']` still works. |
 | `$config['controller_indent_directory']` | The subdirectory name used when `controller_indent` is `true`. |
 | `$config['root_controller']` / `$config['root_action']` | The controller and action called for `/`. Defaults to `welcome` / `index`. |
 | `$config['404_page']` | Path (relative to the app root) of the page shown when a controller or action can't be found. |
@@ -269,6 +270,36 @@ $config['security_headers'] = array(
   'Referrer-Policy' => null,
 );
 ```
+
+## Serving From a Folder
+An app can live in a folder of a site, such as `https://www.example.com/portal`. Set:
+```php
+$config['address'] = 'https://www.example.com'; //the origin only: no path, no trailing slash
+$config['controller_indent'] = 'portal';         //the folder ('apps/portal' for more than one level)
+```
+
+Paths inside the app never include the folder: routes, `sessionless_paths`, `$this->redirect('/library')`, return paths, and
+the paths you pass to `appUrl()` and `getPath()`. Pooch adds the folder wherever it builds a URL, including links to your CSS,
+JavaScript and images, and only answers requests inside the folder: `/portal/library` reaches the library page, and
+`/library` or `/other/library` get a 404.
+
+In views, build links with `appUrl()` (the full URL) or `basePath()` (just the folder):
+```php
+<a href="<?php echo appUrl('/library'); ?>">Library</a>
+<form method="post" action="<?php echo basePath(); ?>/library/save">
+```
+
+To come back to the current page later (after signing in, for example), remember `currentPath()`, which leaves the folder
+out, and pass it to `redirect()`:
+```php
+$_SESSION['return_to'] = currentPath(); // '/library?page=2', not '/portal/library?page=2'
+```
+
+The session cookie is set for the whole host: the `__Host-` prefix Pooch uses on HTTPS requires that, so it can't be limited
+to the folder. If other apps run on the same host, give this one its own `$config['session_name']` (see
+[Sessions](#sessions)), and make sure the other apps don't read or overwrite it.
+
+To set up the web server, see [Serving from a folder](DEPLOYMENT.md#serving-from-a-folder) in DEPLOYMENT.md.
 
 ## Environment Variables
 Passwords and API keys are safer in environment variables than in `config/config.php`, where they end up in source control.
@@ -333,8 +364,8 @@ $config['routes'] = array(
 ```
 
 Routes are checked in order and the first match wins, so list fixed paths like `/products/new` before `/products/:id`. Trailing
-slashes are ignored, and the query string is available as usual. When `controller_indent` is set, the indent directory is
-automatically prepended, so you don't need to include it in your routes.
+slashes are ignored, and the query string is available as usual. When `controller_indent` is set, the folder is
+added for you, so leave it out of your routes (see [Serving From a Folder](#serving-from-a-folder)).
 
 ### Query Strings
 Query string values are parsed into the `$query_string` array (available as `$this->query_string` in controllers and `$query_string` in
@@ -377,6 +408,7 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->notFound()` | Responds with a 404 and stops without rendering the view. HTML requests get your [error page](#error-pages); JSON and XML requests get a short error in that format. Use it when the record a URL asks for doesn't exist. |
 | `$this->csrf_exempt_actions` | Actions in this controller that skip the CSRF check (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->post_only_actions` | Actions that change data. They answer only POST, PUT, PATCH or DELETE requests, with a 405 for GET (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
+| `currentPath()` | This request's path and query string, without the app's folder (see [Serving From a Folder](#serving-from-a-folder)). Remember it to come back to this page with `redirect()`. |
 | `$this->addToApplicationData($key, $value)` | Adds data to `$application_data`, which is available in layouts, views and partials. Handy for things like the current user's name in a navigation bar. |
 | `$this->sendMessageToConsole($var)` | `var_dump`s a value to the PHP built in server's console. See [Debugging](#debugging). |
 
@@ -407,7 +439,8 @@ The view is rendered automatically once the action finishes, so there's no need 
 
 ### Redirects
 `$this->redirect('/dogs')` sends the visitor to a path in your app. Full URLs on your app's own address
-(`$config['address']`) work too.
+(`$config['address']`) work too. If the app is in a folder, Pooch adds it: with `controller_indent` set to `'portal'`,
+`redirect('/dogs')` goes to `/portal/dogs`.
 
 To protect against open redirects, Pooch won't send visitors to another site unless you pass `true` as the second argument.
 Do that only for addresses you chose yourself, never for one taken from the request:
@@ -481,7 +514,9 @@ letters, numbers, `_`, `-` and `.`, but can't start with `.`. Anything else (suc
 | `renderView()` | Renders the current action's view (call this from your layout). |
 | `includePartial($path)` | Includes `views/{$path}.php`. |
 | `getAddress()` | Returns the application's base address, including the controller indent directory if one is set. Use it to build links: `<a href="<?php echo getAddress(); ?>/dogs">`. |
-| `getPath($path)` | Returns `$config['address']` joined with `$path`. |
+| `appUrl($path)` | The full URL of a path in your app, folder included: `appUrl('/dogs')`. |
+| `getPath($path)` | The same as `appUrl($path)`. |
+| `basePath()` | The folder the app is served from, such as `/portal`, or an empty string at the site root. Put it in front of paths: `basePath().'/dogs'`. |
 | `getImage($name)` | Returns the URL for an image in `assets/img/`. In production a deploy ID is appended for cache busting. |
 | `cssTags()` / `jsTags()` | Output the `<link>` and `<script>` tags for your assets. |
 | `getValueIfExists($val)` | Returns the value, or an empty string if it isn't set. |
@@ -564,7 +599,8 @@ never get a session either.
 
 To name the session cookie yourself, set `$config['session_name']`. On HTTPS, Pooch adds the `__Host-` prefix, which makes
 browsers accept the cookie only from your exact host, over HTTPS, for the whole site, so a neighboring subdomain can't set
-it. Changing the name signs everyone out once.
+it. Changing the name signs everyone out once. An app in a folder shares the host with whatever else runs there, so give it a
+name of its own (see [Serving From a Folder](#serving-from-a-folder)).
 
 After a visitor's privileges change (they sign in, sign out, or confirm a second factor), call `regenerateSession()`. It
 gives them a new session ID and keeps their session's data, so a session ID someone learned before stops working.
