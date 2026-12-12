@@ -6,6 +6,9 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
+Nothing yet.
+
+## [1.7.0] - 2026-12-12
 ### Added
 - Form error helpers: `errorSummary($errors)` lists a form's errors at the top, each linking to its field;
   `fieldError($errors, $name)` shows one field's message; and `fieldErrorAttrs($errors, $name)` adds `aria-invalid` and
@@ -175,6 +178,7 @@ The first tagged release, after a security review of the framework.
 - New apps hash passwords with bcrypt cost 12 instead of 6.
 - Pooch depends on tagged releases (kevinkaske/flash ^1.0, Phinx ^0.16), and new apps require kevinkaske/pooch ^1.0.
 
+[1.7.0]: https://github.com/kevinkaske/pooch/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/kevinkaske/pooch/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/kevinkaske/pooch/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/kevinkaske/pooch/compare/v1.4.1...v1.5.0
