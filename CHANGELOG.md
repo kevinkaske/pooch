@@ -6,7 +6,10 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+### Added
+- Form error helpers: `errorSummary($errors)` lists a form's errors at the top, each linking to its field;
+  `fieldError($errors, $name)` shows one field's message; and `fieldErrorAttrs($errors, $name)` adds `aria-invalid` and
+  `aria-describedby` so screen readers announce the message with the field. Messages are escaped.
 
 ## [1.6.0] - 2026-12-08
 Apps at the root of their site behave exactly as before.

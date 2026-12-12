@@ -520,6 +520,9 @@ letters, numbers, `_`, `-` and `.`, but can't start with `.`. Anything else (suc
 | `getImage($name)` | Returns the URL for an image in `assets/img/`. In production a deploy ID is appended for cache busting. |
 | `cssTags()` / `jsTags()` | Output the `<link>` and `<script>` tags for your assets. |
 | `getValueIfExists($val)` | Returns the value, or an empty string if it isn't set. |
+| `errorSummary($errors)` | A summary of a form's errors, each linking to its field, or an empty string. See [Showing form errors](#showing-form-errors). |
+| `fieldError($errors, $name)` | One field's error message, or an empty string. |
+| `fieldErrorAttrs($errors, $name)` | `aria-invalid` and `aria-describedby` for a field with an error, so screen readers read the message with it. |
 
 ## Forms and CSRF Protection
 Cross-site request forgery (CSRF) is when another website makes a visitor's browser send a request to your app, for example a
@@ -579,6 +582,31 @@ class DogsController extends ApplicationController{
 }
 ```
 A GET request to one of those actions gets a 405 response, and the action never runs.
+
+### Showing form errors
+Collect a form's errors in an array keyed by field name, and pass it to the view:
+```php
+$errors = array();
+if(trim($_POST['name']) === ''){
+	$errors['name'] = 'Enter a name.';
+}
+if(count($errors) > 0){
+	$this->values['errors'] = $errors;
+	return;
+}
+```
+
+In the view, show a summary at the top and each message next to its field. Give each input the id `field-` plus its
+key in `$errors`, so the summary's links jump to it:
+```php
+<?php $errors = isset($view_data['errors']) ? $view_data['errors'] : array(); ?>
+<?php echo errorSummary($errors); ?>
+
+<label for="field-name">Name</label>
+<input id="field-name" type="text" name="name"<?php echo fieldErrorAttrs($errors, 'name'); ?>>
+<?php echo fieldError($errors, 'name'); ?>
+```
+Messages are escaped for you. Style them with the `error-summary` and `field-error` classes.
 
 ## Sessions
 Pooch starts PHP sessions with a safe cookie: `HttpOnly` (JavaScript can't read it), `SameSite=Lax` (other sites' forms don't
