@@ -15,6 +15,9 @@
 		"thingengineer/mysqli-database-class": "dev-master",
 		"symfony/yaml": "^6.4 || ^7.0 || ^8.0"
 	},
+	"suggest": {
+		"ext-curl": "For PoochHttp, to make requests to other services"
+	},
 	"bin": [
 		"bin/pooch-build",
 		"bin/pooch-job"
@@ -26,6 +29,7 @@
 			"libs/Controller.php",
 			"libs/db.php",
 			"libs/env.php",
+			"libs/http.php",
 			"libs/query_string.php",
 			"libs/router.php",
 			"libs/view.php"

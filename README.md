@@ -36,6 +36,7 @@ table, a controller, views, forms with validation, and adding, editing and delet
 - [Forms and CSRF Protection](#forms-and-csrf-protection)
 - [Sessions](#sessions)
 - [JSON and XML Responses](#json-and-xml-responses)
+- [Requests to Other Services](#requests-to-other-services)
 - [Assets (CSS, JavaScript and Images)](#assets-css-javascript-and-images)
 - [Scheduled Jobs](#scheduled-jobs)
 - [Error Pages](#error-pages)
@@ -67,6 +68,7 @@ Pooch is built on a handful of small, well-known pieces:
 - MySQL (or a MySQL-compatible database such as MariaDB)
 - [Composer](https://getcomposer.org)
 - A web server that can rewrite URLs to `index.php` (Apache with `mod_rewrite`, Nginx, or PHP's built in server for development)
+- PHP's curl extension, only to [make requests to other services](#requests-to-other-services)
 
 ## Installation
 ### Quick Install (macOS or Linux)
@@ -700,6 +702,73 @@ This makes it easy to build an API alongside your HTML pages without writing a s
 
 For an action that only ever answers with JSON, skip the view and call `$this->json($data)` (see
 [Controllers](#whats-available-in-a-controller)).
+
+## Requests to Other Services
+`PoochHttp` calls other services, such as a payment provider's API or a webhook endpoint:
+```php
+$response = PoochHttp::post('https://api.example.com/v1/orders', array(
+  'json' => array('total' => 1200),
+  'headers' => array('Authorization' => 'Bearer '.env('EXAMPLE_API_KEY')),
+  'https_only' => true,
+));
+if($response->ok()){
+  $order = $response->json();
+}else{
+  error_log('Example API said '.$response->status.': '.$response->body);
+}
+```
+`PoochHttp::get($url, $options)`, `PoochHttp::post($url, $options)` and `PoochHttp::request($method, $url, $options)`
+return a `PoochHttpResponse`:
+
+| | |
+| --- | --- |
+| `$response->status` | The status code. Any status (404, 500...) is returned, not thrown. |
+| `$response->ok()` | `true` for a 2xx status. |
+| `$response->body` | The body, as a string. |
+| `$response->json()` | The body decoded from JSON (objects as arrays), or `null` when it isn't JSON. |
+| `$response->header('Content-Type')` | A response header, or `null`. |
+
+When there's no response at all (the service can't be reached, a timeout, a response larger than `max_bytes`, or an address
+the options refuse), it throws `PoochHttpException`. Catch it wherever a failed call shouldn't stop the page.
+
+| Option | Default | |
+| --- | --- | --- |
+| `headers` | `array()` | Request headers: name => value. |
+| `query` | `array()` | Added to the URL's query string. |
+| `json` | | Sent as JSON, with `Content-Type` and `Accept` set to `application/json`. |
+| `form` | | Sent as a form (`application/x-www-form-urlencoded`). |
+| `body` | | Sent as it is. Set a `Content-Type` header for it. |
+| `connect_timeout` | `5` | Seconds to wait for a connection. |
+| `timeout` | `30` | Seconds to wait for the whole request. |
+| `https_only` | `false` | Refuse `http://` addresses. |
+| `public_only` | `false` | Refuse addresses on your server's own network. See below. |
+| `redirects` | `0` | How many redirects to follow. By default a redirect is returned as it is. |
+| `max_bytes` | `10485760` | The largest response accepted (10 MB). |
+| `user_agent` | `Pooch` | The `User-Agent` header. |
+
+Only `http://` and `https://` addresses are accepted, and never with a user name and password in them: send credentials in
+a header. When a redirect goes to another site, `Authorization` and `Cookie` headers aren't passed on.
+
+### Addresses users enter
+If users can enter the address (a webhook URL, a feed, an image to import), set `public_only`. Otherwise someone could make
+your server request `http://localhost/...`, a database on your private network, or the cloud metadata service at
+`169.254.169.254`, which hands out credentials. With `public_only`, every address the name points to must be on the public
+internet, the connection is made only to those addresses (so the name can't be changed to point elsewhere in between),
+and each redirect is checked again. `PoochHttp::isPublicAddress($ip)` checks an IP address the same way.
+
+### In tests
+`PoochHttp::fake()` answers requests without the network:
+```php
+PoochHttp::fake(function($request){
+  //$request has 'method', 'url', 'headers' and 'body'
+  return array(201, '{"id":7}', array('Content-Type' => 'application/json'));
+});
+//... run the code that makes the request ...
+PoochHttp::fake(null);
+```
+Throw a `PoochHttpException` from the function to act like a service that can't be reached.
+
+Apps that already have their own `PoochHttp`, `PoochHttpResponse` or `PoochHttpException` class keep using theirs.
 
 ## Assets (CSS, JavaScript and Images)
 List your stylesheets and scripts (without extensions) in `assets/css.php` and `assets/js.php`. The files themselves live in

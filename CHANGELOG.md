@@ -6,7 +6,11 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+### Added
+- `PoochHttp` for requests to other services, with curl: JSON and form bodies, timeouts, `https_only`, optional
+  redirects (with credentials dropped for other sites), a response size limit, and `fake()` for tests. `public_only` refuses
+  addresses on the server's own network, including names that point there and redirects to them, for URLs users enter.
+  See [Requests to Other Services](README.md#requests-to-other-services).
 
 ## [1.8.0] - 2026-12-13
 ### Added
