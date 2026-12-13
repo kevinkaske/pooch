@@ -405,6 +405,7 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->halt($status, $message)` | Sends a status code and message and stops without rendering the view. |
 | `$this->json($data, $status = 200)` | Sends `$data` as JSON, with `Cache-Control: no-store`, and stops without rendering the view. Handy for API actions that don't need a `.json.php` view. |
 | `$this->transaction($work)` | Runs the function `$work` inside a database transaction: committed if it returns, rolled back if it throws (and the exception is passed on). Returns what `$work` returns. |
+| `$this->sendFile($path, $download_name = null, $content_type = 'application/octet-stream', $inline = false)` | Sends a file on the server as the response and stops without rendering the view. See [Sending Files](#sending-files). |
 | `$this->notFound()` | Responds with a 404 and stops without rendering the view. HTML requests get your [error page](#error-pages); JSON and XML requests get a short error in that format. Use it when the record a URL asks for doesn't exist. |
 | `$this->csrf_exempt_actions` | Actions in this controller that skip the CSRF check (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->post_only_actions` | Actions that change data. They answer only POST, PUT, PATCH or DELETE requests, with a 405 for GET (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
@@ -464,6 +465,52 @@ $order_id = $this->transaction(function($db){
 If anything inside throws, neither insert is kept.
 
 Apps written before Pooch 1.5 that already have their own `json()` or `transaction()` method keep using theirs.
+
+### Sending Files
+Keep private files (invoices, exports, purchased downloads) outside `public/`, check that the visitor may have one, then
+send it with `$this->sendFile()`:
+```php
+function invoice(){
+  $invoice = $this->db->where('id', $this->id)->where('user_id', $this->current_user['id'])->getOne('invoices');
+  if(!$invoice){
+    $this->notFound();
+  }
+  $this->sendFile(ROOT.'/storage/invoices/'.$invoice['file'], 'Invoice '.$invoice['number'].'.pdf', 'application/pdf');
+}
+```
+- The browser saves the file under `$download_name`, or the file's own name when it's `null`. Names with accents or
+  other non-ASCII characters work in every browser.
+- With `$inline` set to `true` the browser shows the file instead, when it can (a PDF or an image). Inline files are sent
+  with `Content-Security-Policy: sandbox`, so an uploaded HTML or SVG file can't run scripts as your app.
+- The file is streamed, so large files don't use up PHP's memory. A HEAD request gets the headers without the file.
+- Anything already echoed is dropped, and the session is closed first, so a long download doesn't hold up the
+  visitor's other pages.
+- Responses aren't cached (`Cache-Control: private, no-store`), and don't send their address on to other sites.
+- A missing file gets a 404, and the path is written to the error log.
+
+Build `$path` from your own records, such as a stored file name. Never use a path or file name from the request: a
+visitor could ask for `../config/config.php`.
+
+For very large files or many downloads, the web server can send the file instead of PHP. Apache with
+[mod_xsendfile](https://tn123.org/mod_xsendfile/), or lighttpd:
+```php
+$config['send_file_header'] = 'X-Sendfile';
+```
+nginx, with an [internal location](https://nginx.org/en/docs/http/ngx_http_core_module.html#internal) for each folder
+files are sent from:
+```php
+$config['send_file_header'] = 'X-Accel-Redirect';
+$config['send_file_accel_paths'] = array(ROOT.'/storage' => '/protected-storage/');
+```
+```nginx
+location /protected-storage/ {
+  internal;
+  alias /var/www/example/storage/;
+}
+```
+A file outside those folders is sent by PHP as usual.
+
+Apps that already have their own `sendFile()` method keep using theirs.
 
 ## Views and Layouts
 Once the correct action/function has been called everything will be displayed using first the layout and then the view.

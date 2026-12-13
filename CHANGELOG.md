@@ -6,7 +6,11 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+### Added
+- `$this->sendFile($path, $download_name, $content_type, $inline)` sends a file as the response: streamed (so large files
+  are fine), with a download name that works for non-ASCII names, `nosniff`, no caching, no body for HEAD, a sandbox
+  policy for files shown inline, and a 404 for a missing file. It stops without rendering the view. With
+  `$config['send_file_header']`, Apache (X-Sendfile) or nginx (X-Accel-Redirect) sends the file instead.
 
 ## [1.7.0] - 2026-12-12
 ### Added

@@ -30,6 +30,26 @@ function isSameOriginAsApp($url){
 		&& !isset($target['pass']);
 }
 
+//A Content-Disposition header value for a file named $name: an ASCII name every
+//browser understands, plus the full UTF-8 name (RFC 6266) for browsers that read it
+function poochContentDisposition($name, $inline = false){
+	$name = str_replace(array('/', '\\'), '_', (string)$name);
+	$name = preg_match('//u', $name) === 1
+		? preg_replace('/[\x00-\x1F\x7F]/u', '', $name)
+		//Not valid UTF-8: keep the plain ASCII characters
+		: preg_replace('/[^\x20-\x7E]/', '_', $name);
+	$name = trim((string)$name);
+	if($name === '' || $name === '.' || $name === '..'){
+		$name = 'download';
+	}
+	$ascii = preg_replace('/[^A-Za-z0-9._ ()+,=@-]/u', '_', $name);
+	$value = ($inline ? 'inline' : 'attachment').'; filename="'.$ascii.'"';
+	if($ascii !== $name){
+		$value .= "; filename*=UTF-8''".rawurlencode($name);
+	}
+	return $value;
+}
+
 //Set once the response is finished another way (such as the 500 page), so the
 //controller doesn't render its view afterwards
 function poochRenderingStopped($stop = null){
@@ -44,12 +64,13 @@ function poochRenderingStopped($stop = null){
 //This lets them do that in PHP 8.2 and later without deprecation warnings (an
 //error in future PHP versions). Controllers that extend this class inherit it.
 //
-//$this->json() and $this->transaction() are provided through __call() rather than
-//declared as methods, so an app whose controllers already have a method with either
-//name keeps working: its own method is used.
+//$this->json(), $this->transaction() and $this->sendFile() are provided through
+//__call() rather than declared as methods, so an app whose controllers already have a
+//method with one of those names keeps working: its own method is used.
 /**
  * @method never json(mixed $data, int $status = 200)
  * @method mixed transaction(callable $work)
+ * @method never sendFile(string $path, ?string $download_name = null, string $content_type = 'application/octet-stream', bool $inline = false)
  */
 #[\AllowDynamicProperties]
 Class Controller {
@@ -241,11 +262,15 @@ Class Controller {
 		exit();
 	}
 
-	//$this->json($data, $status) and $this->transaction($work). See the note above the class.
+	//$this->json($data, $status), $this->transaction($work) and $this->sendFile(...).
+	//See the note above the class.
 	public function __call($name, $arguments){
 		$method = strtolower($name);
 		if($method === 'json'){
 			$this->poochJson(...$arguments);
+		}
+		if($method === 'sendfile'){
+			$this->poochSendFile(...$arguments);
 		}
 		if($method === 'transaction'){
 			return $this->poochTransaction(...$arguments);
@@ -268,6 +293,98 @@ Class Controller {
 			header('Cache-Control: no-store');
 		}
 		$this->halt($status, $body);
+	}
+
+	//Send a file on the server as the response and stop, without rendering the view.
+	//$path must come from your own code (a stored file name), never straight from the
+	//request. The visitor's browser saves it as $download_name (the file's own name if
+	//null); with $inline true it shows it instead, when it can. A missing file is a 404.
+	//
+	//The file is streamed, not read into memory, so large files are fine. With
+	//$config['send_file_header'] set, the web server sends it instead: 'X-Sendfile'
+	//(Apache mod_xsendfile, lighttpd) or 'X-Accel-Redirect' (nginx, with
+	//$config['send_file_accel_paths'] mapping folders to internal locations).
+	private function poochSendFile($path, $download_name = null, $content_type = 'application/octet-stream', $inline = false){
+		$this->halted = true;
+		//The response is the file: nothing may be rendered after it
+		poochRenderingStopped(true);
+
+		$file = is_string($path) && $path !== '' ? realpath($path) : false;
+		if($file === false || !is_file($file) || !is_readable($file)){
+			error_log('Pooch: sendFile() could not read '.(is_string($path) ? $path : gettype($path)));
+			$this->notFound();
+		}
+		if(headers_sent($sent_file, $sent_line)){
+			error_log('Pooch: sendFile() could not send '.$file.': output already started at '.$sent_file.':'.$sent_line);
+			exit();
+		}
+
+		//Drop anything echoed or buffered before, and let other requests from this
+		//visitor run while the file downloads
+		while(ob_get_level() > 0){
+			ob_end_clean();
+		}
+		if(session_status() === PHP_SESSION_ACTIVE){
+			session_write_close();
+		}
+		ini_set('zlib.output_compression', 'Off');
+
+		$name = $download_name === null ? basename($file) : (string)$download_name;
+		$type = is_string($content_type) && preg_match('#^[A-Za-z0-9!\#$&^_.+-]+/[A-Za-z0-9!\#$&^_.+-]+(\s*;\s*[A-Za-z0-9_.-]+=[A-Za-z0-9_.-]+)*$#', trim($content_type)) === 1
+			? trim($content_type) : 'application/octet-stream';
+		$size = filesize($file);
+
+		http_response_code(200);
+		header('Content-Type: '.$type);
+		header('Content-Disposition: '.poochContentDisposition($name, (bool)$inline));
+		header('X-Content-Type-Options: nosniff');
+		//Files sent this way are usually private, and their links often hold a token
+		header('Cache-Control: private, no-store');
+		header('Referrer-Policy: no-referrer');
+		if($inline){
+			//A file shown in the browser (such as HTML or SVG someone uploaded) can't run
+			//scripts as this app. Sent as a second policy, so the app's own still applies.
+			header('Content-Security-Policy: sandbox', false);
+		}
+
+		$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string)$_SERVER['REQUEST_METHOD']) : 'GET';
+		$offload = isset($this->config['send_file_header']) ? (string)$this->config['send_file_header'] : '';
+		if(strcasecmp($offload, 'X-Sendfile') === 0){
+			header('X-Sendfile: '.$file);
+			exit();
+		}
+		if(strcasecmp($offload, 'X-Accel-Redirect') === 0){
+			$paths = isset($this->config['send_file_accel_paths']) && is_array($this->config['send_file_accel_paths']) ? $this->config['send_file_accel_paths'] : array();
+			foreach($paths as $folder => $location){
+				$folder = rtrim((string)realpath((string)$folder), '/');
+				if($folder !== '' && strpos($file, $folder.'/') === 0){
+					$rest = implode('/', array_map('rawurlencode', explode('/', substr($file, strlen($folder) + 1))));
+					header('X-Accel-Redirect: '.rtrim((string)$location, '/').'/'.$rest);
+					exit();
+				}
+			}
+			error_log('Pooch: sendFile() is sending '.$file.' itself: it is in no folder in $config[\'send_file_accel_paths\']');
+		}
+
+		if($size !== false){
+			header('Content-Length: '.$size);
+		}
+		if($method === 'HEAD'){
+			exit();
+		}
+		$handle = fopen($file, 'rb');
+		if($handle !== false){
+			while(!feof($handle) && connection_status() === CONNECTION_NORMAL){
+				$chunk = fread($handle, 1048576);
+				if($chunk === false){
+					break;
+				}
+				echo $chunk;
+				flush();
+			}
+			fclose($handle);
+		}
+		exit();
 	}
 
 	//Run $work inside a database transaction: committed if it returns, rolled back
