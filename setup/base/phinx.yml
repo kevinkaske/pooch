@@ -4,7 +4,7 @@ paths:
 # Keep these in step with the database settings in config/config.php.
 environments:
     default_migration_table: phinxlog
-    default_database: development
+    default_environment: development
     development:
         adapter: mysql
         host: localhost

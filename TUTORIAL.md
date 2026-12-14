@@ -177,7 +177,13 @@ input, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inher
 button.danger { background: #b3261e; }
 .flash { margin: 16px 0; padding: 12px; border-radius: 6px; }
 .flash-notice { background: #e3f4e5; }
-.flash-error, .errors { padding: 12px; border-radius: 6px; background: #fbe4e2; }
+.flash-error { background: #fbe4e2; }
+.error-summary { margin: 16px 0; padding: 12px 16px; border-radius: 6px; background: #fbe4e2; }
+.error-summary p { margin: 0 0 8px; }
+.error-summary ul { margin: 0; padding-left: 20px; }
+.error-summary a { color: #b3261e; }
+.field-error { margin: 4px 0 0; color: #b3261e; font-weight: 600; }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border: 2px solid #b3261e; border-radius: 4px; }
 ```
 
 To add more stylesheets or scripts later, list them in `assets/css.php` and `assets/js.php` (see
@@ -350,22 +356,22 @@ class DogsController extends ApplicationController{
 		return '';
 	}
 
-	//A list of problems with the dog, empty when it can be saved
+	//The problems with the dog, keyed by field name. Empty when it can be saved.
 	private function validate($dog){
 		$errors = array();
 
 		if($dog['name'] === ''){
-			$errors[] = 'Name is required.';
+			$errors['name'] = 'Enter the dog\'s name.';
 		}elseif(mb_strlen($dog['name']) > 100){
-			$errors[] = 'Name must be 100 characters or fewer.';
+			$errors['name'] = 'Name must be 100 characters or fewer.';
 		}
 
 		if(mb_strlen($dog['breed']) > 100){
-			$errors[] = 'Breed must be 100 characters or fewer.';
+			$errors['breed'] = 'Breed must be 100 characters or fewer.';
 		}
 
 		if($dog['age'] !== null && (!ctype_digit($dog['age']) || (int)$dog['age'] > 30)){
-			$errors[] = 'Age must be a whole number from 0 to 30.';
+			$errors['age'] = 'Age must be a whole number from 0 to 30.';
 		}
 
 		return $errors;
@@ -386,7 +392,8 @@ How it works:
 - **Sending data to a view:** anything you put in `$this->values` is available in the view as `$view_data`.
 - **Saving:** `create()` and `update()` check the form with `validate()`. If it's fine, they save, leave a flash message
   and redirect, which stops the action. If not, the action carries on and Pooch shows `create.php` or `update.php` with
-  the errors and what the visitor typed.
+  the errors and what the visitor typed. `validate()` keys each message by its field's name (`'name'`, `'age'`), so the
+  form can show it next to that field.
 - **Not found:** `findDog()` calls `$this->notFound()` when there's no dog with that ID. That stops the action and shows
   the 404 page (or a JSON error for JSON requests).
 - **Private helpers:** `findDog()`, `dogFromForm()`, `postValue()` and `validate()` are `private`, so they can never be
@@ -492,31 +499,25 @@ if(isset($dog['id'])){
 }
 ?>
 
-<?php if(count($errors) > 0){ ?>
-	<div class="errors">
-		<p>Please fix the following:</p>
-		<ul>
-			<?php foreach($errors as $error){ ?>
-				<li><?php echo h($error); ?></li>
-			<?php } ?>
-		</ul>
-	</div>
-<?php } ?>
+<?php echo errorSummary($errors); ?>
 
-<form method="post" action="<?php echo h($form_action); ?>">
+<form method="post" action="<?php echo h($form_action); ?>" novalidate>
 	<?php echo csrfField(); ?>
 
-	<label for="name">Name</label>
-	<input type="text" id="name" name="name" maxlength="100" required value="<?php echo h($dog['name']); ?>">
+	<label for="field-name">Name</label>
+	<input type="text" id="field-name" name="name" maxlength="100" required value="<?php echo h($dog['name']); ?>"<?php echo fieldErrorAttrs($errors, 'name'); ?>>
+	<?php echo fieldError($errors, 'name'); ?>
 
-	<label for="breed">Breed</label>
-	<input type="text" id="breed" name="breed" maxlength="100" value="<?php echo h($dog['breed']); ?>">
+	<label for="field-breed">Breed</label>
+	<input type="text" id="field-breed" name="breed" maxlength="100" value="<?php echo h($dog['breed']); ?>"<?php echo fieldErrorAttrs($errors, 'breed'); ?>>
+	<?php echo fieldError($errors, 'breed'); ?>
 
-	<label for="age">Age (years)</label>
-	<input type="number" id="age" name="age" min="0" max="30" value="<?php echo h($dog['age']); ?>">
+	<label for="field-age">Age (years)</label>
+	<input type="number" id="field-age" name="age" min="0" max="30" value="<?php echo h($dog['age']); ?>"<?php echo fieldErrorAttrs($errors, 'age'); ?>>
+	<?php echo fieldError($errors, 'age'); ?>
 
-	<label for="notes">Notes</label>
-	<textarea id="notes" name="notes" rows="4"><?php echo h($dog['notes']); ?></textarea>
+	<label for="field-notes">Notes</label>
+	<textarea id="field-notes" name="notes" rows="4"><?php echo h($dog['notes']); ?></textarea>
 
 	<div class="actions">
 		<button type="submit"><?php echo h($button_text); ?></button>
@@ -525,12 +526,27 @@ if(isset($dog['id'])){
 </form>
 ```
 
-<img src="assets/tutorial/create-errors.png" alt="The add form after submitting it empty, with the errors listed in a red box above the fields" width="720">
+<img src="assets/tutorial/create-errors.png" alt="The add form after submitting it with no name and an age of 99: a red box above the fields lists both problems, and each message also appears in red under its field, which has a red border" width="720">
 
-*When the form has errors, they're listed above the fields.*
+*When the form has errors, they're listed at the top and shown under each field.*
 
 The form works out whether it's adding or editing from whether the dog has an `id`. `csrfField()` adds a hidden field with
 the visitor's CSRF token, which Pooch checks when the form is posted.
+
+Pooch's form error helpers show the errors from `validate()`:
+
+- `errorSummary($errors)` lists every problem at the top. Each one links to its field, so the visitor can jump straight
+  to it. That's why each input's `id` is `field-` plus its name.
+- `fieldError($errors, 'name')` shows that field's message under it.
+- `fieldErrorAttrs($errors, 'name')` marks the input as invalid and connects the message to it, so screen readers read
+  the message along with the field.
+
+They escape the messages for you, and print nothing for a field without an error.
+
+`novalidate` on the form turns off the browser's own checks, which would otherwise stop the form with a pop-up about one
+field at a time. The visitor sees the app's messages instead: every problem at once, in the page's style. The `required`,
+`maxlength`, `min` and `max` attributes are still worth keeping. Screen readers announce `required`, and `maxlength` still
+stops typing at 100 characters.
 
 ### Adding and editing
 Each page includes the partial. Create `views/dogs/new.php`:
@@ -562,10 +578,11 @@ And `views/dogs/update.php` with **exactly the same contents**, for the same rea
 Open http://localhost:8000 and:
 
 1. The list is empty. Click **Add a dog**.
-2. Click **Add dog** without typing anything. The form comes back with "Name is required."
+2. Click **Add dog** without typing anything. The form comes back with "Enter the dog's name." at the top and under the
+   Name field. Click the message at the top, and the cursor jumps to the field.
 3. Add a dog called `Emma 🐶`, breed `Pittie`, age `4`. You land on her page with a green "was added" message.
    Refresh, and the message is gone. Flash messages show once.
-4. Click **Edit**, enter `99` as the age and save. The form shows the error and keeps what you typed.
+4. Click **Edit**, enter `99` as the age and save. The form shows the error under Age and keeps what you typed.
 5. Fix the age and save.
 6. Add a dog named `<script>alert(1)</script>`. No alert appears: `h()` shows the name as plain text.
 7. Delete that dog from its page.
@@ -637,13 +654,28 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP ON pound.* TO '
 
 - set `$config['env'] = 'prod';`
 - set `$config['address']` in the production block to your site's address, like `https://pound.example.com`
-- fill in the production database settings (the `if($config['env'] == 'prod')` block) with `pound` and the new user
 
-Put the same database details under `production` in `phinx.yml`, then create the tables:
+Keep the database password out of your code, where it would end up in git. The production database settings already
+read it from the environment (`env('DB_PASSWORD')` and so on), so put them in a `.env` file in the app folder on the
+server:
 
 ```shell
-vendor/bin/phinx migrate -e production
+DB_USERNAME=pound_app
+DB_PASSWORD="a-long-random-password"
+DB_DATABASE=pound
 ```
+
+Put a value in quotes if it contains `#` or spaces: without quotes, `#` starts a comment. New apps' `.gitignore` already
+leaves `.env` out of git. Make it readable only by the user PHP runs as, for example with `chmod 600 .env`.
+
+Migrations read `phinx.yml`, not `.env`. Set `name: pound` under `production` there, and the user and password to
+`'%%PHINX_DBUSER%%'` and `'%%PHINX_DBPASS%%'`, which Phinx fills in from environment variables. Then create the tables:
+
+```shell
+PHINX_DBUSER=pound_app PHINX_DBPASS='a-long-random-password' vendor/bin/phinx migrate -e production
+```
+
+[Keeping secrets out of your code](DEPLOYMENT.md#keeping-secrets-out-of-your-code) has more on both.
 
 **Combined CSS and JavaScript.** In production, Pooch loads one combined CSS file and one JavaScript file instead of
 each file separately, and reads their names from a `deploy_id.php` file in the app folder. The app won't start without
@@ -661,3 +693,13 @@ See [Assets](README.md#assets-css-javascript-and-images) in the README for what 
   [layouts and partials](README.md#views-and-layouts).
 - To add more pages, add another controller and its views the same way. For something like owners who adopt dogs, start
   with a new migration (`vendor/bin/phinx create CreateOwners`) for its table.
+- To run the app under a folder of a bigger site, such as `https://example.com/pound`, see
+  [Serving From a Folder](README.md#serving-from-a-folder).
+- For private files people download, such as adoption papers, see [Sending Files](README.md#sending-files).
+- To call other services' APIs, see [Requests to Other Services](README.md#requests-to-other-services). To receive
+  their webhooks, see [Webhooks and API Requests](README.md#webhooks-and-api-requests).
+- Plugins add more:
+  - [pooch_mail](https://github.com/kevinkaske/pooch_mail) sends email.
+  - [pooch_images](https://github.com/kevinkaske/pooch_images) handles photo uploads, such as a picture of each dog.
+  - [pooch_s3](https://github.com/kevinkaske/pooch_s3) stores private files in S3 or R2.
+  - [pooch_auth0](https://github.com/kevinkaske/pooch_auth0) signs people in with Auth0.

@@ -6,7 +6,9 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+### Fixed
+- The starter `phinx.yml` uses `default_environment` instead of `default_database`, which Phinx has deprecated since 0.12
+  and warns about on every command.
 
 ## [1.9.0] - 2026-12-13
 ### Added
