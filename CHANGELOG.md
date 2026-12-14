@@ -11,6 +11,13 @@ Pooch follows [semantic versioning](https://semver.org): 1.x releases don't brea
   redirects (with credentials dropped for other sites), a response size limit, and `fake()` for tests. `public_only` refuses
   addresses on the server's own network, including names that point there and redirects to them, for URLs users enter.
   See [Requests to Other Services](README.md#requests-to-other-services).
+- `$this->request()` (or `PoochRequest::current()`) for actions other services call: headers (including `Content-Type`),
+  the raw body with a size limit, JSON, HTTP Basic credentials and Bearer tokens. Query and form values are strings or
+  `null`, never arrays. See [Webhooks and API Requests](README.md#webhooks-and-api-requests).
+
+### Changed
+- The starter `public/.htaccess` passes the `Authorization` header on to PHP, which Apache drops when PHP runs through
+  PHP-FPM.
 
 ## [1.8.0] - 2026-12-13
 ### Added

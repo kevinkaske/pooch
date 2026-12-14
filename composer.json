@@ -31,6 +31,7 @@
 			"libs/env.php",
 			"libs/http.php",
 			"libs/query_string.php",
+			"libs/request.php",
 			"libs/router.php",
 			"libs/view.php"
 		]

@@ -5,6 +5,11 @@ RewriteEngine On
 # because Let's Encrypt and other services use it to verify your domain.
 RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
 
+# Pass the Authorization header on to PHP, which Apache otherwise drops when PHP runs
+# through FastCGI (PHP-FPM). Webhooks and APIs that sign in with it need it.
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 # Existing files are served as-is. Everything else, including folders, goes
 # through index.php, so folders are never listed even on servers that turn on
 # Apache's directory listings (Options Indexes).

@@ -37,6 +37,7 @@ table, a controller, views, forms with validation, and adding, editing and delet
 - [Sessions](#sessions)
 - [JSON and XML Responses](#json-and-xml-responses)
 - [Requests to Other Services](#requests-to-other-services)
+- [Webhooks and API Requests](#webhooks-and-api-requests)
 - [Assets (CSS, JavaScript and Images)](#assets-css-javascript-and-images)
 - [Scheduled Jobs](#scheduled-jobs)
 - [Error Pages](#error-pages)
@@ -408,6 +409,7 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->json($data, $status = 200)` | Sends `$data` as JSON, with `Cache-Control: no-store`, and stops without rendering the view. Handy for API actions that don't need a `.json.php` view. |
 | `$this->transaction($work)` | Runs the function `$work` inside a database transaction: committed if it returns, rolled back if it throws (and the exception is passed on). Returns what `$work` returns. |
 | `$this->sendFile($path, $download_name = null, $content_type = 'application/octet-stream', $inline = false)` | Sends a file on the server as the response and stops without rendering the view. See [Sending Files](#sending-files). |
+| `$this->request()` | The request being answered: its headers, raw body and credentials. See [Webhooks and API Requests](#webhooks-and-api-requests). |
 | `$this->notFound()` | Responds with a 404 and stops without rendering the view. HTML requests get your [error page](#error-pages); JSON and XML requests get a short error in that format. Use it when the record a URL asks for doesn't exist. |
 | `$this->csrf_exempt_actions` | Actions in this controller that skip the CSRF check (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
 | `$this->post_only_actions` | Actions that change data. They answer only POST, PUT, PATCH or DELETE requests, with a 405 for GET (see [Forms and CSRF Protection](#forms-and-csrf-protection)). |
@@ -769,6 +771,50 @@ PoochHttp::fake(null);
 Throw a `PoochHttpException` from the function to act like a service that can't be reached.
 
 Apps that already have their own `PoochHttp`, `PoochHttpResponse` or `PoochHttpException` class keep using theirs.
+
+## Webhooks and API Requests
+Actions that other services call (a payment provider's webhook, an integration that signs in with a password) need more
+of the request than a form does. `$this->request()` in a controller, or `PoochRequest::current()` anywhere, has it:
+```php
+class WebhooksController extends ApplicationController{
+  //Other services can't send your CSRF token
+  public $csrf_exempt_actions = array('payments');
+  public $post_only_actions = array('payments');
+
+  function payments(){
+    $request = $this->request();
+    $body = $request->body();
+    $expected = hash_hmac('sha256', (string)$body, env('PAYMENTS_WEBHOOK_SECRET'));
+    if($body === null || !hash_equals($expected, (string)$request->header('X-Signature'))){
+      $this->halt(400, 'Bad signature');
+    }
+    $event = $request->json();
+    //...
+    $this->halt(200, 'OK');
+  }
+}
+```
+
+| | |
+| --- | --- |
+| `method()` | `'GET'`, `'POST'`... |
+| `query($name)`, `post($name)` | A query string value or form field, or `null`. A parameter sent as an array (`?id[]=1`) is `null` too, so it can't reach code that expects a string. |
+| `header($name)` | A request header, or `null`. Names aren't case sensitive, and `Content-Type` and `Content-Length` work too. |
+| `headers()` | Every header: lower-case names => value. |
+| `body($max_bytes = 1048576)` | The raw body, exactly as sent (what services sign), or `null` when it's larger than `$max_bytes`. |
+| `json($max_bytes = 1048576)` | The body decoded from JSON (objects as arrays), or `null`. |
+| `basicAuth()` | `array($username, $password)` from HTTP Basic authentication, or `null`. |
+| `bearerToken()` | The token from an `Authorization: Bearer` header, or `null`. |
+
+Compare secrets, signatures and passwords with `hash_equals()`, not `==` or `===`, so the time a comparison takes doesn't
+give them away.
+
+`basicAuth()` and `bearerToken()` need the `Authorization` header to reach PHP. PHP's built-in server passes it on; under
+Apache with PHP-FPM, the `public/.htaccess` from Pooch 1.9 and later passes it on (see [UPGRADING.md](UPGRADING.md)). On nginx,
+`fastcgi_params` already does.
+
+`PoochRequest::fromServer($server, $query, $form, $body)` builds a request from `$_SERVER`-style values, for tests.
+Apps that already have their own `PoochRequest` class, or a `request()` method in a controller, keep using theirs.
 
 ## Assets (CSS, JavaScript and Images)
 List your stylesheets and scripts (without extensions) in `assets/css.php` and `assets/js.php`. The files themselves live in

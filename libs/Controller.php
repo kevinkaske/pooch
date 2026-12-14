@@ -64,13 +64,14 @@ function poochRenderingStopped($stop = null){
 //This lets them do that in PHP 8.2 and later without deprecation warnings (an
 //error in future PHP versions). Controllers that extend this class inherit it.
 //
-//$this->json(), $this->transaction() and $this->sendFile() are provided through
+//$this->json(), $this->transaction(), $this->sendFile() and $this->request() are provided through
 //__call() rather than declared as methods, so an app whose controllers already have a
 //method with one of those names keeps working: its own method is used.
 /**
  * @method never json(mixed $data, int $status = 200)
  * @method mixed transaction(callable $work)
  * @method never sendFile(string $path, ?string $download_name = null, string $content_type = 'application/octet-stream', bool $inline = false)
+ * @method PoochRequest request()
  */
 #[\AllowDynamicProperties]
 Class Controller {
@@ -262,8 +263,8 @@ Class Controller {
 		exit();
 	}
 
-	//$this->json($data, $status), $this->transaction($work) and $this->sendFile(...).
-	//See the note above the class.
+	//$this->json($data, $status), $this->transaction($work), $this->sendFile(...) and
+	//$this->request(). See the note above the class.
 	public function __call($name, $arguments){
 		$method = strtolower($name);
 		if($method === 'json'){
@@ -271,6 +272,9 @@ Class Controller {
 		}
 		if($method === 'sendfile'){
 			$this->poochSendFile(...$arguments);
+		}
+		if($method === 'request'){
+			return PoochRequest::current();
 		}
 		if($method === 'transaction'){
 			return $this->poochTransaction(...$arguments);
