@@ -6,9 +6,16 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
+Nothing yet.
+
+## [1.9.1] - 2026-12-13
 ### Fixed
 - The starter `phinx.yml` uses `default_environment` instead of `default_database`, which Phinx has deprecated since 0.12
   and warns about on every command.
+
+### Documentation
+- The tutorial uses the form error helpers from 1.7, adds `novalidate` so its error steps reach the app's own checks,
+  keeps the production database password in `.env`, and points to the features and plugins added since 1.5.
 
 ## [1.9.0] - 2026-12-13
 ### Added
@@ -201,6 +208,7 @@ The first tagged release, after a security review of the framework.
 - New apps hash passwords with bcrypt cost 12 instead of 6.
 - Pooch depends on tagged releases (kevinkaske/flash ^1.0, Phinx ^0.16), and new apps require kevinkaske/pooch ^1.0.
 
+[1.9.1]: https://github.com/kevinkaske/pooch/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/kevinkaske/pooch/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/kevinkaske/pooch/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/kevinkaske/pooch/compare/v1.6.0...v1.7.0
