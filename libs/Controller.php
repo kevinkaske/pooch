@@ -136,11 +136,11 @@ Class Controller {
 
 		//Create DB connection. It defaults to utf8mb4: MySQL's "utf8" can't hold emoji
 		//and other 4-byte characters, so saving them would throw an exception.
-		//With $config['db_timezone'] set, PoochDb sets the connection's time zone
-		//when it connects. It connects on the first query, as MysqliDb does.
+		//PoochDb is MysqliDb that recovers from a failed query, and sets the time zone in
+		//$config['db_timezone'] when it connects (see libs/db.php). It connects on the
+		//first query, as MysqliDb does.
 		$time_zone = isset($this->config['db_timezone']) && is_string($this->config['db_timezone']) ? $this->config['db_timezone'] : '';
-		$db_class = $time_zone !== '' ? 'PoochDb' : 'MysqliDb';
-		$db = new $db_class(
+		$db = new PoochDb(
 			$this->config['db_host'],
 			$this->config['db_username'],
 			$this->config['db_password'],
@@ -149,9 +149,7 @@ Class Controller {
 			isset($this->config['db_charset']) ? $this->config['db_charset'] : 'utf8mb4',
 			isset($this->config['db_socket']) ? $this->config['db_socket'] : null
 		);
-		if($db instanceof PoochDb){
-			$db->pooch_time_zone = $time_zone;
-		}
+		$db->pooch_time_zone = $time_zone;
 		$this->db = $db;
 
 		$this->values = array();

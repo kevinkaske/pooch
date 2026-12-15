@@ -6,7 +6,11 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+### Fixed
+- A database query that throws (a duplicate key, a value too long for its column...) no longer breaks the queries after
+  it. MysqliDb only clears a query's `where()`, `orderBy()` and values once it succeeds, so after an app caught such an
+  error, every later query on `$this->db` failed, or ran with the failed query's conditions added to its own. `$this->db`
+  is now always a `PoochDb`, which clears them when a query throws. It's still a `MysqliDb`, so type hints keep working.
 
 ## [1.9.2] - 2026-12-14
 ### Security
