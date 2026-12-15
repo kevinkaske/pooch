@@ -22,6 +22,8 @@ Pooch follows [semantic versioning](https://semver.org): 1.x releases don't brea
 - The `Accept` header is weighed by `q`: `application/json;q=0, text/html` gives HTML. The first type listed wins a tie,
   as before.
 - Jobs run over HTTP no longer print the layout after their output, the same as from `vendor/bin/pooch-job`.
+- In development, an exception nothing catches answers with a 500 status instead of 200. The error and its stack trace
+  are still shown.
 - The development router finds assets for an app served from a folder more than three levels deep.
 - Existing apps get both `router.php` fixes by copying `vendor/kevinkaske/pooch/setup/base/router.php` over their own.
 

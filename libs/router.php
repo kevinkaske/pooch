@@ -344,14 +344,30 @@ function sendSecurityHeaders(){
 
 //Outside development, an exception nothing caught is logged and the visitor gets
 //the page set in $config['500_page'] (Pooch's own if that's unset), or a short
-//error for JSON and XML requests. Development keeps PHP's own error output.
+//error for JSON and XML requests. Development shows the error and stack trace, with a 500 status.
 function poochInstallErrorPage(){
 	global $config;
 
 	if(isset($config['env']) && $config['env'] === 'dev'){
+		set_exception_handler('poochShowUncaughtExceptionInDev');
 		return;
 	}
 	set_exception_handler('poochHandleUncaughtException');
+}
+
+//In development, show the error and its stack trace as PHP would, but with a 500 status, so
+//API clients and tests see that the request failed
+function poochShowUncaughtExceptionInDev($exception){
+	error_log('Pooch: uncaught '.(string)$exception);
+	poochRenderingStopped(true);
+	if(!headers_sent()){
+		http_response_code(500);
+	}
+	if(ini_get('html_errors')){
+		echo '<br>'."\n".'<b>Fatal error</b>: Uncaught <pre>'.htmlspecialchars((string)$exception, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</pre>';
+	}else{
+		echo "\nFatal error: Uncaught ".(string)$exception."\n";
+	}
 }
 
 function poochHandleUncaughtException($exception){
