@@ -6,6 +6,9 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
+Nothing yet.
+
+## [1.9.2] - 2026-12-14
 ### Security
 - A request for a path starting with `//` (such as `//login`) is routed by its real path. It used to be read as a host
   name and land on a different page, and `currentPath()` could return `//evil.com`, which browsers treat as another site.
@@ -231,6 +234,7 @@ The first tagged release, after a security review of the framework.
 - New apps hash passwords with bcrypt cost 12 instead of 6.
 - Pooch depends on tagged releases (kevinkaske/flash ^1.0, Phinx ^0.16), and new apps require kevinkaske/pooch ^1.0.
 
+[1.9.2]: https://github.com/kevinkaske/pooch/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/kevinkaske/pooch/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/kevinkaske/pooch/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/kevinkaske/pooch/compare/v1.7.0...v1.8.0
