@@ -101,6 +101,8 @@ if(!class_exists('PoochHttp', false)){
 			}
 
 			list($headers, $body) = self::prepare($options);
+			//A "#fragment" is never sent, so drop it, or the new parameters would land after it
+			$url = explode('#', $url, 2)[0];
 			if(count($options['query']) > 0){
 				$url .= (strpos($url, '?') === false ? '?' : '&').http_build_query($options['query']);
 			}
@@ -390,6 +392,14 @@ if(!class_exists('PoochHttp', false)){
 				return $origin.$location;
 			}
 			$path = $parts['path'] ?? '/';
+			//"?page=2" keeps the path, and "" or "#top" the query as well
+			$location = explode('#', $location, 2)[0];
+			if($location === ''){
+				return $origin.$path.(isset($parts['query']) ? '?'.$parts['query'] : '');
+			}
+			if($location[0] === '?'){
+				return $origin.$path.$location;
+			}
 			return $origin.substr($path, 0, (int)strrpos($path, '/') + 1).$location;
 		}
 	}

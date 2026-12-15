@@ -312,6 +312,10 @@ $config['db_password'] = env('DB_PASSWORD', '');      //'' when it isn't set
 $config['stripe_key'] = envRequired('STRIPE_KEY');    //stops with an error when it isn't set
 ```
 
+A variable set to an empty string counts as not set: `env()` returns the default, and `envRequired()` stops with an error.
+So `DB_PASSWORD=` with `env('DB_PASSWORD', 'secret')` gives `'secret'`. Use `''` as the default when an empty value is
+allowed.
+
 New apps also read a `.env` file in the app folder, if there is one, with lines like `DB_PASSWORD="a-long-password"` (see
 `.env.example`). It's read the same way as by [phpdotenv](https://github.com/vlucas/phpdotenv): `#` starts a comment
 anywhere in an unquoted value, so `KEY=   # fill this in` leaves `KEY` empty. Put a value in quotes if it contains `#` or
@@ -570,7 +574,7 @@ letters, numbers, `_`, `-` and `.`, but can't start with `.`. Anything else (suc
 | `basePath()` | The folder the app is served from, such as `/portal`, or an empty string at the site root. Put it in front of paths: `basePath().'/dogs'`. |
 | `getImage($name)` | Returns the URL for an image in `assets/img/`. In production a deploy ID is appended for cache busting. |
 | `cssTags()` / `jsTags()` | Output the `<link>` and `<script>` tags for your assets. |
-| `getValueIfExists($val)` | Returns the value, or an empty string if it isn't set. |
+| `getValueIfExists($val)` | Returns the value, or an empty string if it's `null`. For a variable or array key that may not exist, use `$name ?? ''` instead: PHP warns about a missing one before the function is called. |
 | `errorSummary($errors)` | A summary of a form's errors, each linking to its field, or an empty string. See [Showing form errors](#showing-form-errors). |
 | `fieldError($errors, $name)` | One field's error message, or an empty string. |
 | `fieldErrorAttrs($errors, $name)` | `aria-invalid` and `aria-describedby` for a field with an error, so screen readers read the message with it. |
@@ -689,7 +693,8 @@ Pooch can respond with HTML, JSON or XML from the same action. The response type
 
 1. A `response_type` POST parameter (`html`, `json` or `xml`)
 2. A `response_type` query string parameter, e.g. `/dogs?response_type=json`
-3. The request's `Accept` header (`text/html`, `application/json` or `application/xml`)
+3. The request's `Accept` header: of `text/html`, `application/json` and `application/xml`, the one with the highest `q` weight
+   (the first listed on a tie). A type with `q=0` is never chosen.
 
 Defaults to `html`. For JSON and XML, Pooch sets the correct `Content-Type` header, skips the layout and renders
 `views/{controller}/{action}.{type}.php` instead of the normal view:

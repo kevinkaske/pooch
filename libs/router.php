@@ -30,27 +30,47 @@ function getResponseType() {
    			$http_accept = 'text/html';
 			}
 
-			$http_accept_array = explode(",", $http_accept);
-
-			//Use the first type listed, without parameters like ";q=0.8"
-			$first_type = strtolower(trim(explode(";", $http_accept_array[0])[0]));
-
-			switch ($first_type) {
-				case 'application/xml':
-				case 'text/xml':
-					return 'xml';
-				case 'application/json':
-					return 'json';
-				default:
-					//text/html, */* and anything else get HTML
-					return 'html';
+			//The format with the highest weight (";q=0.5"; 1 when there is none). On a tie the
+			//type listed first wins. A type with q=0 is refused, and when nothing listed is
+			//JSON, XML or HTML (or */*), the page is HTML.
+			$formats = array('application/json' => 'json', 'application/xml' => 'xml', 'text/xml' => 'xml',
+				'text/html' => 'html', 'application/xhtml+xml' => 'html', 'text/*' => 'html', '*/*' => 'html');
+			$best = 'html';
+			$best_weight = 0.0;
+			foreach(explode(',', (string)$http_accept) as $range){
+				$params = explode(';', $range);
+				$type = strtolower(trim(array_shift($params)));
+				if(!isset($formats[$type])){
+					continue;
+				}
+				$weight = 1.0;
+				foreach($params as $param){
+					$pair = explode('=', $param, 2);
+					if(strtolower(trim($pair[0])) === 'q' && isset($pair[1]) && is_numeric(trim($pair[1]))){
+						$weight = max(0.0, min(1.0, (float)trim($pair[1])));
+					}
+				}
+				if($weight > $best_weight){
+					$best = $formats[$type];
+					$best_weight = $weight;
+				}
 			}
+			return $best;
 		} catch (Exception $e) {
 		    return 'html';
 		}
 	}else{
 		return 'html';
 	}
+}
+
+//The path of this request, decoded, without the query string: '/dogs/show/5'. Read from
+//REQUEST_URI directly, not with parse_url(), which takes a path starting with "//" (as in
+//"//login") for a host name and would route the request somewhere else.
+function poochRequestPath() {
+	$uri = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/';
+	$path = explode('#', explode('?', $uri, 2)[0], 2)[0];
+	return normalizeRoutePath(rawurldecode($path));
 }
 
 function normalizeRoutePath($path) {
@@ -106,8 +126,7 @@ function catchCustomRoute(){
 	}
 
 	$indentDirectory = getControllerIndentDirectoryPath();
-	$requestedRoutePath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-	$requestedParts = explode('/', normalizeRoutePath(rawurldecode((string)$requestedRoutePath)));
+	$requestedParts = explode('/', poochRequestPath());
 
 	foreach($config['routes'] as $routeArray) {
 		$customRoute = normalizeRoutePath((string)$routeArray[0]);
@@ -194,6 +213,18 @@ function requireValidJobKey(){
 //Controller, action and job names from the URL may only use letters, numbers and underscores
 function isSafeRouteName($name){
 	return is_string($name) && preg_match('/^[A-Za-z0-9_]+$/', $name) === 1;
+}
+
+//True when $folder holds a file named exactly $file, in the same case. macOS and Windows
+//ignore case when opening files, so without this /Dogs would load dogs_controller.php there
+//but not on a Linux server, and slip past settings that match paths, such as sessionless_paths.
+function poochFileExistsExactly($folder, $file){
+	static $listings = array();
+	if(!isset($listings[$folder])){
+		$names = is_dir($folder) ? scandir($folder) : false;
+		$listings[$folder] = $names === false ? array() : array_flip($names);
+	}
+	return isset($listings[$folder][$file]);
 }
 
 //An action is routable only if it is a public, non-static method declared in the
@@ -377,7 +408,7 @@ function poochRunJob($name){
 	require_once(ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.'application_controller.php');
 
 	$job_file = ROOT.DIRECTORY_SEPARATOR.'jobs'.DIRECTORY_SEPARATOR.$name.'.php';
-	if(!isSafeRouteName($name) || !file_exists($job_file)){
+	if(!isSafeRouteName($name) || !poochFileExistsExactly(ROOT.DIRECTORY_SEPARATOR.'jobs', $name.'.php')){
 		poochJobNotFound($name);
 	}
 	require_once($job_file);
@@ -387,10 +418,8 @@ function poochRunJob($name){
 	}
 
 	$application = new $job_class_name('jobs', 'index', '');
-	//A job run from cron has no page to show, so don't print the layout
-	if(poochJobRunFromCommandLine()){
-		$application->layout = 'none';
-	}
+	//A job has no page to show, so don't print the layout, from cron or over HTTP
+	$application->layout = 'none';
 	$application->index();
 }
 
@@ -469,7 +498,7 @@ function routeRequest(){
 	poochInstallErrorPage();
 	sendSecurityHeaders();
 
-	$uri = normalizeRoutePath(rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)));
+	$uri = poochRequestPath();
 
 	//An app in a folder (controller_indent) only answers paths in that folder
 	if(poochStripBasePath($uri) === null){
@@ -533,7 +562,8 @@ function routeRequest(){
 	}else{
 		$controller_file = ROOT.DIRECTORY_SEPARATOR.'controllers'.DIRECTORY_SEPARATOR.$controller.'_controller.php';
 		//application_controller.php is the base class, not a routable controller
-		if(!isSafeRouteName($controller) || strtolower($controller) === 'application' || !file_exists($controller_file)){
+		if(!isSafeRouteName($controller) || strtolower($controller) === 'application'
+			|| !poochFileExistsExactly(ROOT.DIRECTORY_SEPARATOR.'controllers', $controller.'_controller.php')){
 			renderNotFound();
 		}
 		include_once($controller_file);

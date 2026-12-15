@@ -5,7 +5,8 @@
 //application, so config files, phinx.yml, vendor/ and the rest of the app
 //folder can't be downloaded or run directly.
 $public_dir = realpath(__DIR__ . '/public');
-$request_path = rawurldecode((string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));
+//The path without the query string. Not parse_url(), which reads "//x" as a host name.
+$request_path = rawurldecode(explode('?', (string)$_SERVER['REQUEST_URI'], 2)[0]);
 
 //The file in public/ that a path names, if it's one that may be served
 $public_file = function ($path) use ($public_dir) {
@@ -15,16 +16,17 @@ $public_file = function ($path) use ($public_dir) {
 		&& is_file($file)
 		&& str_starts_with($file, $public_dir . DIRECTORY_SEPARATOR)
 		&& $file !== $public_dir . DIRECTORY_SEPARATOR . 'index.php'
-		&& substr(basename($file), 0, 1) !== '.'
+		//Nothing hidden, such as .env or .git/, except /.well-known/ (as public/.htaccess does)
+		&& preg_match('#/\.(?!well-known(/|$))#', substr($file, strlen($public_dir))) !== 1
 		&& strtolower(pathinfo($file, PATHINFO_EXTENSION)) !== 'php';
 	return $servable ? $file : false;
 };
 
 //An app served from a folder (controller_indent) links to /folder/assets/..., so also look
-//for the file without up to three leading folders
+//for the file without the leading folders, however many there are
 $file = $public_file($request_path);
 $parts = explode('/', ltrim($request_path, '/'));
-for ($i = 1; $file === false && $i <= 3 && $i < count($parts); $i++) {
+for ($i = 1; $file === false && $i < count($parts); $i++) {
 	$file = $public_file('/' . implode('/', array_slice($parts, $i)));
 }
 

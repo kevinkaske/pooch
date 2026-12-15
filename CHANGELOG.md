@@ -6,7 +6,28 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+### Security
+- A request for a path starting with `//` (such as `//login`) is routed by its real path. It used to be read as a host
+  name and land on a different page, and `currentPath()` could return `//evil.com`, which browsers treat as another site.
+  `currentPath()` now always returns a path on this site.
+- Controller and job names must match their file's case exactly. On macOS and Windows, `/Webhooks/receive` used to load
+  `webhooks_controller.php` while missing a lowercase `sessionless_paths` entry, so it started a session. Every system
+  now answers 404, as Linux always did.
+- The development router (`router.php`) refuses files in hidden folders under `public/`, such as `.git/config`, as well
+  as hidden files. `/.well-known/` is still served.
+
+### Fixed
+- `PoochHttp`: the `query` option drops a `#fragment` from the URL, so its parameters are sent. A redirect to `?page=2`
+  keeps the current path.
+- The `Accept` header is weighed by `q`: `application/json;q=0, text/html` gives HTML. The first type listed wins a tie,
+  as before.
+- Jobs run over HTTP no longer print the layout after their output, the same as from `vendor/bin/pooch-job`.
+- The development router finds assets for an app served from a folder more than three levels deep.
+- Existing apps get both `router.php` fixes by copying `vendor/kevinkaske/pooch/setup/base/router.php` over their own.
+
+### Documentation
+- `env()` and `envRequired()` treat an empty value as missing. `getValueIfExists()` can't stop the warning for a
+  variable that doesn't exist; use `$name ?? ''`.
 
 ## [1.9.1] - 2026-12-13
 ### Fixed

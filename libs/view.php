@@ -94,11 +94,15 @@ if(!function_exists('appUrl')){
 
 //The path of this request without the app's folder, query string included: '/portal/library?x=1'
 //gives '/library?x=1'. Use it to remember a page to come back to, then redirect() to it.
+//Always a path on this site: a request for "//evil.com" gives "/evil.com", so it's safe in a
+//link too.
 if(!function_exists('currentPath')){
 	function currentPath(){
 		$uri = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : '/';
+		//Browsers read a leading "//" or "/\" as another host
+		$uri = (string)preg_replace('#^[/\\\\]+#', '/', $uri);
 		$path = poochStripBasePath($uri);
-		return $path === null ? '/' : $path;
+		return $path === null || !poochIsSafeLocalPath($path) ? '/' : $path;
 	}
 }
 

@@ -27,7 +27,7 @@ function poochRequestIsSessionless(){
 		return false;
 	}
 
-	$request_path = normalizeRoutePath(rawurldecode((string)parse_url((string)$_SERVER['REQUEST_URI'], PHP_URL_PATH)));
+	$request_path = poochRequestPath();
 	$indent = getControllerIndentDirectoryPath();
 	foreach($paths as $prefix){
 		if(!is_string($prefix) || trim($prefix, '/') === ''){
