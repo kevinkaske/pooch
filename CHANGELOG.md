@@ -6,6 +6,9 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
+Nothing yet.
+
+## [1.9.3] - 2026-12-14
 ### Fixed
 - A database query that throws (a duplicate key, a value too long for its column...) no longer breaks the queries after
   it. MysqliDb only clears a query's `where()`, `orderBy()` and values once it succeeds, so after an app caught such an
@@ -238,6 +241,7 @@ The first tagged release, after a security review of the framework.
 - New apps hash passwords with bcrypt cost 12 instead of 6.
 - Pooch depends on tagged releases (kevinkaske/flash ^1.0, Phinx ^0.16), and new apps require kevinkaske/pooch ^1.0.
 
+[1.9.3]: https://github.com/kevinkaske/pooch/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/kevinkaske/pooch/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/kevinkaske/pooch/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/kevinkaske/pooch/compare/v1.8.0...v1.9.0
