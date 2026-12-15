@@ -704,6 +704,7 @@ See [Assets](README.md#assets-css-javascript-and-images) in the README for what 
   - [pooch_s3](https://github.com/kevinkaske/pooch_s3) stores private files in S3 or R2.
   - [pooch_signin](https://github.com/kevinkaske/pooch_signin) gives people accounts they can sign in to in more than
     one way. Each way comes from its own plugin:
+    [pooch_signin_password](https://github.com/kevinkaske/pooch_signin_password) uses an email address and password,
     [pooch_signin_passwordless](https://github.com/kevinkaske/pooch_signin_passwordless) emails a sign-in link, and
     [pooch_signin_google](https://github.com/kevinkaske/pooch_signin_google) signs in with Google.
   - [pooch_auth0](https://github.com/kevinkaske/pooch_auth0) signs people in with Auth0.
