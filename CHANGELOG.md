@@ -6,7 +6,10 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
-Nothing yet.
+### Documentation
+- The README's new Raw SQL section explains how MysqliDb rewrites the text of `rawQuery()` SQL: it squeezes whitespace
+  and wraps the word after `from`, `into`, `update`, `join` or `describe` in backticks, even inside quoted text and in
+  names like `sessions_from`. Pass every value as a bound parameter, and use `/* */` comments, not `--`.
 
 ## [1.9.3] - 2026-12-14
 ### Fixed

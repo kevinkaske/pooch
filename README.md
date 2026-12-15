@@ -446,6 +446,26 @@ class DogsController extends ApplicationController{
 
 The view is rendered automatically once the action finishes, so there's no need to call a render function.
 
+### Raw SQL
+For queries the builder can't express, `$this->db->rawQuery($sql, $values)` runs SQL you write. Always pass values as
+the second argument, with a `?` for each:
+```php
+$this->values['dogs'] = $this->db->rawQuery(
+  'SELECT dogs.* FROM dogs JOIN owners ON owners.id = dogs.owner_id WHERE owners.city = ?',
+  array($city)
+);
+```
+MysqliDb rewrites the SQL text (but not the values) before running it, so:
+- Put every value in the values array, not in the SQL. MysqliDb squeezes runs of spaces and line breaks into one space,
+  even inside quoted text. It also wraps the word after `from`, `into`, `update`, `join` or `describe` in backticks,
+  even inside quotes, so `WHERE note = 'sent from home'` fails.
+- Don't use `--` comments. Line breaks are removed, so everything after the comment becomes part of it. Use `/* */`.
+- Avoid column and table names that end in one of those words followed by a space, such as `sessions_from`. The word
+  after them gets wrapped in backticks, which breaks `CREATE TABLE` and other statements. Name them `sessions_start`,
+  for example.
+
+`rawQueryOne()` and `rawQueryValue()` work the same way.
+
 ### Redirects
 `$this->redirect('/dogs')` sends the visitor to a path in your app. Full URLs on your app's own address
 (`$config['address']`) work too. If the app is in a folder, Pooch adds it: with `controller_indent` set to `'portal'`,
