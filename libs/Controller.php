@@ -81,6 +81,8 @@ Class Controller {
 	public $controller;
 	public $action;
 	public $id;
+	//Values a custom route captured, by name: see Custom Routes in the README
+	public $route_params = array();
 	public $query_string;
 	public $application_data;
 	public $response_type;
@@ -122,6 +124,8 @@ Class Controller {
 		$this->controller = $controller;
 		$this->action = $action;
 		$this->id = $id;
+		global $route_params;
+		$this->route_params = is_array($route_params) ? $route_params : array();
 
 		//validate job key
 		if($controller == 'jobs'){

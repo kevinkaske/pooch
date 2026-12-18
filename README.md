@@ -370,6 +370,23 @@ $config['routes'] = array(
 ?>
 ```
 
+Any other name works the same way, for a route with more than one value. What each part matched is in
+`$this->route_params`, by name (`:id` is there too):
+```php
+array('/shops/:shop/products/:id', 'products', 'show'),   // /shops/7/products/9 → $this->route_params['shop'] = '7', $this->id = '9'
+```
+Names are lowercase letters, digits and underscores.
+
+A `*` at the end matches the rest of the path, one part or more, as `$this->route_params['path']`. Give it a name, such as `*file`,
+to store it under that name instead:
+```php
+array('/plugins/:plugin/*', 'plugins', 'endpoint'),   // /plugins/stripe/webhooks/charge → 'plugin' => 'stripe', 'path' => 'webhooks/charge'
+```
+It doesn't match the path with nothing after it (`/plugins/stripe` here), so add a separate route for that if you need one. The rest
+of the path is URL-decoded, so `%2F` arrives as `/`. A route never matches when that part of the path contains `.` or `..` as a
+part, or control characters. Even so, check it against what you expect before using it to find a file
+(see [Sending Files](#sending-files)).
+
 Routes are checked in order and the first match wins, so list fixed paths like `/products/new` before `/products/:id`. Trailing
 slashes are ignored, and the query string is available as usual. When `controller_indent` is set, the folder is
 added for you, so leave it out of your routes (see [Serving From a Folder](#serving-from-a-folder)).
@@ -406,6 +423,7 @@ whose names start with an underscore. The URL must also match the method name ex
 | `$this->layout` | Layout to render with. Defaults to `'application'`. Set to `'none'` to render the view without a layout. |
 | `$this->config` | The `$config` array. |
 | `$this->controller`, `$this->action`, `$this->id` | The current controller name, action name and ID from the URL. |
+| `$this->route_params` | What a [custom route](#custom-routes)'s `:name` and `*` parts matched, by name. Empty for conventional routes. |
 | `$this->query_string` | Parsed query string values. |
 | `$this->response_type` | `'html'`, `'json'` or `'xml'` (see [JSON and XML Responses](#json-and-xml-responses)). |
 | `$this->redirect($url, $allow_external = false)` | Sends a redirect and stops execution. Flash messages are kept for the next request. See [Redirects](#redirects). |

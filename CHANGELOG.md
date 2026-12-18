@@ -6,6 +6,11 @@ for each release.
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
 ## Unreleased
+### Added
+- Custom routes can name their parts, as in `/shops/:shop/products/:id`, and end in `*` to match the rest of the path, as in
+  `/plugins/:plugin/*`. Controllers find what matched in `$this->route_params`. `:id` still sets `$this->id`. The rest of the
+  path never matches a `.` or `..` part or control characters.
+
 ### Documentation
 - The README's new Raw SQL section explains how MysqliDb rewrites the text of `rawQuery()` SQL: it squeezes whitespace
   and wraps the word after `from`, `into`, `update`, `join` or `describe` in backticks, even inside quoted text and in

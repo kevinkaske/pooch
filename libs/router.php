@@ -120,7 +120,7 @@ function getControllerIndentDirectoryPath() {
 //URLs are split on "/" after decoding, so $id can never contain a "/". The first
 //matching route wins.
 function catchCustomRoute(){
-	global $config, $controller, $action, $id;
+	global $config, $controller, $action, $id, $route_params;
 	if(!isset($config['routes']) || !is_array($config['routes'])){
 		return false;
 	}
@@ -134,28 +134,60 @@ function catchCustomRoute(){
 			$customRoute = normalizeRoutePath('/' . $indentDirectory . $customRoute);
 		}
 
-		$routeParts = explode('/', $customRoute);
-		if(count($routeParts) !== count($requestedParts)){
+		$params = poochMatchRoute(explode('/', $customRoute), $requestedParts);
+		if($params === null){
 			continue;
-		}
-
-		$matchedId = null;
-		foreach($routeParts as $i => $part){
-			if($part === ':id' && $requestedParts[$i] !== ''){
-				$matchedId = $requestedParts[$i];
-			}elseif($part !== $requestedParts[$i]){
-				continue 2;
-			}
 		}
 
 		$controller = $routeArray[1];
 		$action = $routeArray[2];
-		if($matchedId !== null){
-			$id = $matchedId;
+		if(isset($params['id'])){
+			$id = $params['id'];
 		}
+		$route_params = $params;
 		return true;
 	}
 	return false;
+}
+
+//Matches a custom route's segments against the request's. Returns the values it captured
+//(an empty array for a route without any), or null if the route doesn't match.
+//  :name   one segment, as $params['name'] (and :id also becomes $this->id)
+//  *name   at the end only: the rest of the path, one or more segments, joined with "/".
+//          A bare * is saved as 'path'. It never matches "." or ".." segments or control
+//          characters, since the path is already URL-decoded and may be used for a file.
+function poochMatchRoute(array $routeParts, array $requestedParts){
+	$params = array();
+	$last = count($routeParts) - 1;
+	$rest = null;
+	if(preg_match('/^\*([a-z_][a-z0-9_]*)?$/D', $routeParts[$last], $m)){
+		$rest = isset($m[1]) && $m[1] !== '' ? $m[1] : 'path';
+		array_pop($routeParts);
+		if(count($requestedParts) <= count($routeParts)){
+			return null;
+		}
+	}elseif(count($routeParts) !== count($requestedParts)){
+		return null;
+	}
+
+	foreach($routeParts as $i => $part){
+		if(preg_match('/^:([a-z_][a-z0-9_]*)$/D', $part, $m) && $requestedParts[$i] !== ''){
+			$params[$m[1]] = $requestedParts[$i];
+		}elseif($part !== $requestedParts[$i]){
+			return null;
+		}
+	}
+
+	if($rest !== null){
+		$segments = array_slice($requestedParts, count($routeParts));
+		foreach($segments as $segment){
+			if($segment === '' || $segment === '.' || $segment === '..' || preg_match('/[\x00-\x1F\x7F]/', $segment)){
+				return null;
+			}
+		}
+		$params[$rest] = implode('/', $segments);
+	}
+	return $params;
 }
 
 //The placeholder key that shipped in older config files. Jobs never run with it.
@@ -509,7 +541,8 @@ function poochIsSafeLocalPath($path){
 }
 
 function routeRequest(){
-	global $config, $application, $controller, $action, $id, $query_string;
+	global $config, $application, $controller, $action, $id, $query_string, $route_params;
+	$route_params = array();
 	hideErrorsOutsideDev();
 	poochInstallErrorPage();
 	sendSecurityHeaders();
