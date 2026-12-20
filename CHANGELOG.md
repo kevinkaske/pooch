@@ -5,7 +5,7 @@ for each release.
 
 Pooch follows [semantic versioning](https://semver.org): 1.x releases don't break existing apps.
 
-## Unreleased
+## [1.10.0] - 2026-12-20
 ### Added
 - Custom routes can name their parts, as in `/shops/:shop/products/:id`, and end in `*` to match the rest of the path, as in
   `/plugins/:plugin/*`. Controllers find what matched in `$this->route_params`. `:id` still sets `$this->id`. The rest of the
@@ -249,6 +249,7 @@ The first tagged release, after a security review of the framework.
 - New apps hash passwords with bcrypt cost 12 instead of 6.
 - Pooch depends on tagged releases (kevinkaske/flash ^1.0, Phinx ^0.16), and new apps require kevinkaske/pooch ^1.0.
 
+[1.10.0]: https://github.com/kevinkaske/pooch/compare/v1.9.3...v1.10.0
 [1.9.3]: https://github.com/kevinkaske/pooch/compare/v1.9.2...v1.9.3
 [1.9.2]: https://github.com/kevinkaske/pooch/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/kevinkaske/pooch/compare/v1.9.0...v1.9.1

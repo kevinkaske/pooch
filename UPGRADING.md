@@ -31,6 +31,7 @@ Then make the changes for each release you're moving past. Everything below is o
 | 1.9.1 | Optional: if Phinx warns that `default_database` is deprecated, rename that line in `phinx.yml` to `default_environment: development`. |
 | 1.9.2 | Copy the new `router.php` from `vendor/kevinkaske/pooch/setup/base/` over your app's own (used only by `php -S` in development): it refuses hidden folders such as `public/.git/` and finds assets for an app served from a deep folder. Check that links and redirects use each controller's exact lowercase name: `/Dogs` is now a 404 on macOS and Windows too, as it always was on Linux. Accept headers are now weighed by `q`, so a client that ranks JSON above HTML gets JSON. |
 | 1.9.3 | Nothing required. If your code catches a database error and keeps using `$this->db` (or a `MysqliDb` it created itself), queries after it now work: Pooch's `$this->db` clears the failed query. A `MysqliDb` you create with `new MysqliDb(...)` still doesn't; use `new PoochDb(...)` instead. |
+| 1.10.0 | Nothing required. Custom routes can now name their parts (`/shops/:shop/products/:id`) and end in `*` to match the rest of the path (see [Custom Routes](README.md#custom-routes)). Only if a route in `$config['routes']` contains a literal `:word` other than `:id`: it now captures a value instead of matching that text. |
 
 ## Moving an app from before 1.0
 Applications created before the `public/` folder existed serve their whole folder, including `phinx.yml` and `vendor/`.
